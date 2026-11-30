@@ -204,6 +204,7 @@
               <button type="button" id="btn-sync-templates" class="px-2.5 py-1 rounded bg-indigo-600 text-white font-medium hover:bg-indigo-700">↻ Sync</button>
             </div>
             <div id="inbox-template-values" class="grid grid-cols-2 gap-2"></div>
+            <p id="inbox-document-template-hint" class="text-indigo-700">To send a PDF here, select an approved template with a Document header.</p>
             <div class="flex items-center gap-2">
               <input id="template-name-input" form="chat-send-form" placeholder="Template name" class="flex-1 px-2 py-1 rounded border border-indigo-200 bg-white text-slate-700 text-[11px]" />
               <input id="template-lang-input" form="chat-send-form" placeholder="Lang (en)" value="en" class="w-20 px-2 py-1 rounded border border-indigo-200 bg-white text-slate-700 text-[11px]" />
@@ -852,8 +853,8 @@
       const option = picker.selectedOptions[0];
       const count = Number(option?.dataset.vars || 0);
       const key = JSON.stringify([state.user?.id, option?.value, option?.dataset.lang]);
-      if (panel.dataset.templateKey === key && panel.querySelector("[data-template-image]")?.files.length) {
-        updateTemplatePreview(panel, option, [...panel.querySelectorAll("input:not([data-template-media]):not([data-template-image])")].map(field => field.value));
+      if (panel.dataset.templateKey === key && panel.querySelector("[data-template-file]")?.files.length) {
+        updateTemplatePreview(panel, option, [...panel.querySelectorAll("input:not([data-template-media]):not([data-template-file])")].map(field => field.value));
         return;
       }
       const previousMedia = panel.dataset.templateKey === key
@@ -870,7 +871,7 @@
         for (const otherId of ["inbox-template-values", "bulk-template-values"]) {
           const other = document.getElementById(otherId);
           if (other !== panel && other.dataset.templateKey === key) {
-            [...other.querySelectorAll("input:not([data-template-media]):not([data-template-image])")].forEach((field, i) => { field.value = values[i] || ""; });
+            [...other.querySelectorAll("input:not([data-template-media]):not([data-template-file])")].forEach((field, i) => { field.value = values[i] || ""; });
             updateTemplatePreview(other, option, values);
           }
         }
@@ -934,16 +935,19 @@
         if (picker.id === "template-select-dropdown") media.setAttribute("form", "chat-send-form");
         label.append(media);
         panel.append(label);
-        if (headerType === "image") {
-          label.textContent = "Image header · public HTTPS link (optional)";
+        const pdfUpload = headerType === "document" && picker.id === "template-select-dropdown";
+        if (headerType === "image" || pdfUpload) {
+          label.textContent = pdfUpload ? "Document header · public HTTPS link (optional)" : "Image header · public HTTPS link (optional)";
           label.append(media);
           const uploadLabel = document.createElement("label");
           uploadLabel.className = "col-span-2 block";
-          uploadLabel.textContent = "Or choose a JPG or PNG from this device (up to 3 MB)";
+          uploadLabel.textContent = pdfUpload
+            ? "Or choose a PDF from this device (up to 3 MB)"
+            : "Or choose a JPG or PNG from this device (up to 3 MB)";
           const upload = document.createElement("input");
           upload.type = "file";
-          upload.accept = "image/jpeg,image/png,.jpg,.jpeg,.png";
-          upload.dataset.templateImage = "";
+          upload.accept = pdfUpload ? ".pdf,application/pdf" : "image/jpeg,image/png,.jpg,.jpeg,.png";
+          upload.dataset.templateFile = "";
           upload.className = "block w-full rounded border border-slate-300 bg-white px-2 py-1.5";
           if (picker.id === "template-select-dropdown") upload.setAttribute("form", "chat-send-form");
           upload.addEventListener("change", () => { if (upload.files.length) media.value = ""; });
@@ -958,7 +962,7 @@
       preview.dataset.templatePreview = "";
       panel.append(preview);
       panel.dataset.templateKey = key;
-      updateTemplatePreview(panel, option, [...panel.querySelectorAll("input:not([data-template-media]):not([data-template-image])")].map(field => field.value));
+      updateTemplatePreview(panel, option, [...panel.querySelectorAll("input:not([data-template-media]):not([data-template-file])")].map(field => field.value));
     }
 
     function updateTemplatePreview(panel, option, values) {
@@ -977,13 +981,16 @@
       }
       const panel = templateValuesPanel(picker);
       const media = panel.querySelector("[data-template-media]");
-      const file = panel.querySelector("[data-template-image]")?.files[0];
-      if (file && (file.size === 0 || file.size > 3 * 1024 * 1024)) throw new Error("Choose a JPG or PNG up to 3 MB.");
+      const file = panel.querySelector("[data-template-file]")?.files[0];
+      const pdf = option.dataset.headerFormat === "DOCUMENT";
+      if (file && (file.size === 0 || file.size > 3 * 1024 * 1024 || (pdf && !/\.pdf$/i.test(file.name)))) {
+        throw new Error(pdf ? "Choose a PDF up to 3 MB." : "Choose a JPG or PNG up to 3 MB.");
+      }
       if (media && !file && !/^https:\/\//i.test(media.value.trim())) {
         media.focus();
         throw new Error("Enter a direct public HTTPS link for the template header.");
       }
-      const fields = [...panel.querySelectorAll("input:not([data-template-media]):not([data-template-image])")];
+      const fields = [...panel.querySelectorAll("input:not([data-template-media]):not([data-template-file])")];
       const empty = fields.findIndex(field => !field.value.trim());
       if (empty >= 0) {
         fields[empty].focus();
@@ -992,7 +999,9 @@
       return {
         template_params: fields.map(field => field.value.trim()),
         template_media_url: file ? "" : media?.value.trim() || "",
-        template_image_base64: file ? await readFileBase64(file) : undefined,
+        ...(file ? (pdf
+          ? { pdf_base64: await readFileBase64(file), pdf_filename: file.name }
+          : { template_image_base64: await readFileBase64(file) }) : {}),
       };
     }
 
@@ -1002,9 +1011,12 @@
         const data = await apiFetch("/api/templates");
         const list = data.templates || [];
         const approved = list.filter(t => String(t.status || "").toUpperCase() === "APPROVED");
+        document.getElementById("inbox-document-template-hint").textContent = approved.some(t => t.header_format === "DOCUMENT")
+          ? "To send a PDF here, select a template marked Document."
+          : "For a PDF outside the reply window, create a Document-header template in WhatsApp Manager. After Meta approves it, tap Sync.";
         const optionsHtml = approved.length
           ? `<option value="">-- Select Meta Template (${approved.length} approved) --</option>` +
-            approved.map(t => `<option value="${escapeHtml(t.name)}" data-lang="${escapeHtml(t.language)}" data-vars="${t.var_count}" data-header-format="${escapeHtml(t.header_format || "")}" data-header="${escapeHtml(t.header || "")}" data-body="${escapeHtml(t.body || "")}" data-footer="${escapeHtml(t.footer || "")}">${escapeHtml(t.name)} [${escapeHtml(t.status)} • ${escapeHtml(t.language)}${t.var_count ? " • " + t.var_count + " vars" : ""}]</option>`).join("")
+            approved.map(t => `<option value="${escapeHtml(t.name)}" data-lang="${escapeHtml(t.language)}" data-vars="${t.var_count}" data-header-format="${escapeHtml(t.header_format || "")}" data-header="${escapeHtml(t.header || "")}" data-body="${escapeHtml(t.body || "")}" data-footer="${escapeHtml(t.footer || "")}">${escapeHtml(t.name)} [${escapeHtml(t.status)} • ${escapeHtml(t.language)}${t.header_format === "DOCUMENT" ? " • Document" : ""}${t.var_count ? " • " + t.var_count + " vars" : ""}]</option>`).join("")
           : `<option value="">No approved templates available</option>`;
         const sel1 = document.getElementById("template-select-dropdown");
         const sel2 = document.getElementById("bulk-template-select");
@@ -1159,7 +1171,11 @@
 
     async function openChatThread(leadId) {
       const switching = leadId !== state.activeLeadId;
-      if (switching) { clearVoiceDraft(); clearVoicePlayback(); clearPdfSelection(); }
+      if (switching) {
+        clearVoiceDraft(); clearVoicePlayback(); clearPdfSelection();
+        const templateFile = document.querySelector("#inbox-template-values input[data-template-file]");
+        if (templateFile?.accept.includes("application/pdf")) templateFile.value = "";
+      }
       if (state.activeLeadId !== leadId) document.getElementById("fresh-coaching-test").checked = false;
       state.activeLeadId = leadId;
       const lead = state.leads.find(l => l.id === leadId);
@@ -1803,17 +1819,23 @@ Regards,
         const input = document.getElementById("chat-input"); const body = input.value.trim();
         const template_name = document.getElementById("template-name-input").value.trim();
         const template_lang = document.getElementById("template-lang-input").value.trim() || "en";
-        if (state.composerMode === "reply" && !body) return;
+        const mode = state.composerMode;
+        if (mode === "reply" && !body) return;
         submit.disabled = true;
         try {
-          const templateFields = state.composerMode === "template"
+          const templateFields = mode === "template"
             ? await readTemplateValues("template-select-dropdown", template_name, template_lang) : {};
+          if (leadId !== state.activeLeadId || mode !== state.composerMode) return;
           const freshTest = document.getElementById("fresh-coaching-test");
-          const fresh_coaching_test = state.composerMode === "template" && freshTest.checked;
+          const fresh_coaching_test = mode === "template" && freshTest.checked;
           if (fresh_coaching_test && !confirm("Send this template to your test number? A YES will reset this chat’s coaching stage and demo status.")) return;
-          await apiFetch("/api/messages", { method: "POST", body: JSON.stringify({ lead_id: leadId, body, mode: state.composerMode, template_name, template_lang, fresh_coaching_test, ...templateFields }) });
+          await apiFetch("/api/messages", { method: "POST", body: JSON.stringify({ lead_id: leadId, body, mode, template_name, template_lang, fresh_coaching_test, ...templateFields }) });
           freshTest.checked = false;
           if (leadId === state.activeLeadId) {
+            if (templateFields.pdf_base64) {
+              const file = document.querySelector("#inbox-template-values input[data-template-file]");
+              if (file?.accept.includes("application/pdf")) file.value = "";
+            }
             input.value = "";
             takeThread.classList.add("hidden");
             await openChatThread(leadId);

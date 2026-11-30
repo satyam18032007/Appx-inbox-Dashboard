@@ -1,7 +1,4 @@
-const { getSupabase, requireUser, normalizePhone, downloadMetaMediaBase64, uploadWhatsAppVoice, uploadWhatsAppMedia, sendMetaWhatsApp, getApprovedWhatsAppTemplate, formatSentTemplate, resolveTemplateHeader, takeWhatsAppThread, COACHING_TEST_MARKER, getGeminiApiKey } = require("./_lib");
-
-// A 3 MiB file encoded as base64 fits within the default Vercel request limit.
-const MAX_PDF_BYTES = 3 * 1024 * 1024;
+const { getSupabase, requireUser, normalizePhone, downloadMetaMediaBase64, uploadWhatsAppVoice, uploadWhatsAppPdf, sendMetaWhatsApp, getApprovedWhatsAppTemplate, formatSentTemplate, resolveTemplateHeader, takeWhatsAppThread, COACHING_TEST_MARKER, getGeminiApiKey } = require("./_lib");
 
 module.exports = async (req, res) => {
   try {
@@ -96,17 +93,9 @@ module.exports = async (req, res) => {
         audioMediaId = await uploadWhatsAppVoice(user, audio);
       }
       if (mode === "document") {
-        if (typeof pdf_base64 !== "string" || pdf_base64.length > MAX_PDF_BYTES * 4 / 3) {
-          return res.status(400).json({ error: "Choose a PDF up to 3 MB." });
-        }
-        const pdf = Buffer.from(pdf_base64, "base64");
-        if (pdf.length > MAX_PDF_BYTES || pdf.toString("ascii", 0, 5) !== "%PDF-" ||
-            typeof pdf_filename !== "string" || !/\.pdf$/i.test(pdf_filename)) {
-          return res.status(400).json({ error: "Choose a valid PDF file." });
-        }
-        const basename = pdf_filename.slice(0, -4).replace(/[\x00-\x1f\x7f/\\]/g, "_").trim();
-        documentFilename = (basename.slice(0, 120).trim() || "attachment") + ".pdf";
-        documentMediaId = await uploadWhatsAppMedia(user, pdf, "application/pdf", documentFilename, "PDF");
+        const document = await uploadWhatsAppPdf(user, pdf_base64, pdf_filename);
+        documentFilename = document.filename;
+        documentMediaId = document.id;
       }
       const approvedTemplate = mode === "template"
         ? await getApprovedWhatsAppTemplate(user, template_name, template_lang)
@@ -132,7 +121,9 @@ module.exports = async (req, res) => {
       if (approvedTemplate) {
         try {
           storedBody = formatSentTemplate(approvedTemplate, template_params);
-          templateHeader = await resolveTemplateHeader(user, approvedTemplate, template_media_url, template_image_base64);
+          templateHeader = await resolveTemplateHeader(user, approvedTemplate, template_media_url, template_image_base64, pdf_base64, pdf_filename);
+          const attachedPdf = templateHeader?.parameters[0]?.document?.filename;
+          if (attachedPdf) storedBody += `\n[PDF] ${attachedPdf}`;
         } catch (error) {
           return res.status(400).json({ error: error.message });
         }

@@ -179,6 +179,22 @@ async function uploadWhatsAppVoice(user, data) {
   return uploadWhatsAppMedia(user, data, "audio/ogg", "voice-note.ogg", "voice note");
 }
 
+async function uploadWhatsAppPdf(user, base64, filename) {
+  // Keep the encoded file below Vercel's default request limit.
+  if (typeof base64 !== "string" || base64.length > 4 * 1024 * 1024) {
+    throw new Error("Choose a PDF up to 3 MB.");
+  }
+  const pdf = Buffer.from(base64, "base64");
+  if (pdf.toString("ascii", 0, 5) !== "%PDF-" ||
+      typeof filename !== "string" || !/\.pdf$/i.test(filename)) {
+    throw new Error("Choose a valid PDF file.");
+  }
+  const basename = filename.slice(0, -4).replace(/[\x00-\x1f\x7f/\\]/g, "_").trim();
+  const safeName = (basename.slice(0, 120).trim() || "attachment") + ".pdf";
+  const id = await uploadWhatsAppMedia(user, pdf, "application/pdf", safeName, "PDF");
+  return { id, filename: safeName };
+}
+
 async function uploadWhatsAppMedia(user, data, mimeType, filename, label) {
   if (!user.whatsapp_token || !/^\d+$/.test(user.phone_number_id || "")) throw new Error("Connect WhatsApp first.");
   const version = /^v\d+\.\d+$/.test(user.graph_version || "") ? user.graph_version : "v21.0";
@@ -311,7 +327,14 @@ async function getApprovedWhatsAppTemplate(user, name, language) {
   return describeWhatsAppTemplate(template);
 }
 
-async function resolveTemplateHeader(user, template, mediaUrl, imageBase64) {
+async function resolveTemplateHeader(user, template, mediaUrl, imageBase64, pdfBase64, pdfFilename) {
+  if (pdfBase64 !== undefined) {
+    if (template.header_format !== "DOCUMENT" || mediaUrl || imageBase64 !== undefined) {
+      throw new Error("Select an approved Document header template and attach one PDF.");
+    }
+    const document = await uploadWhatsAppPdf(user, pdfBase64, pdfFilename);
+    return { type: "header", parameters: [{ type: "document", document }] };
+  }
   if (imageBase64 === undefined) return buildTemplateHeader(template, mediaUrl);
   if (template.header_format !== "IMAGE" || mediaUrl) {
     throw new Error("Select an Image header template and attach either a file or a link.");
@@ -675,7 +698,7 @@ module.exports = {
   verifyMetaCredentials,
   downloadMetaMediaBase64,
   uploadWhatsAppVoice,
-  uploadWhatsAppMedia,
+  uploadWhatsAppPdf,
   sendMetaWhatsApp,
   describeWhatsAppTemplate,
   getApprovedWhatsAppTemplate,
