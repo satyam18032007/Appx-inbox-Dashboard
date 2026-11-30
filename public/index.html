@@ -221,6 +221,11 @@
             <button type="button" id="voice-discard" class="hidden rounded-lg border px-3 py-2">Discard</button>
             <span id="voice-status" role="status"></span>
           </div>
+          <div id="pdf-composer" class="hidden flex flex-wrap items-center gap-2 text-xs">
+            <label for="chat-pdf" class="font-medium text-slate-700">Attach PDF (up to 3 MB)</label>
+            <input id="chat-pdf" type="file" accept=".pdf,application/pdf" class="max-w-full text-xs" />
+            <button type="button" id="chat-pdf-send" disabled class="rounded-lg border border-indigo-200 px-3 py-2 text-indigo-700 disabled:opacity-50">Send PDF</button>
+          </div>
           <form id="chat-send-form" class="flex items-center gap-2.5">
             <input id="chat-input" type="text" enterkeyhint="send" placeholder="Write a reply..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white" />
             <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium transition shrink-0 flex items-center gap-1.5 shadow-sm">
@@ -760,6 +765,7 @@
     }
 
     function signOutLocal() {
+      clearPdfSelection();
       clearVoiceDraft();
       clearVoicePlayback();
       state.token = null; state.user = null; state.leads = []; state.activeLeadId = null;
@@ -1135,6 +1141,8 @@
       });
       document.getElementById("template-picker-bar").classList.toggle("hidden", mode !== "template");
       document.getElementById("voice-composer").classList.toggle("hidden", mode !== "reply");
+      document.getElementById("pdf-composer").classList.toggle("hidden", mode !== "reply");
+      if (mode !== "reply") clearPdfSelection();
       if (mode !== "reply" && voiceDraft?.recording) clearVoiceDraft();
     }
 
@@ -1151,7 +1159,7 @@
 
     async function openChatThread(leadId) {
       const switching = leadId !== state.activeLeadId;
-      if (switching) { clearVoiceDraft(); clearVoicePlayback(); }
+      if (switching) { clearVoiceDraft(); clearVoicePlayback(); clearPdfSelection(); }
       if (state.activeLeadId !== leadId) document.getElementById("fresh-coaching-test").checked = false;
       state.activeLeadId = leadId;
       const lead = state.leads.find(l => l.id === leadId);
@@ -1520,8 +1528,53 @@
       window.addEventListener("pagehide", () => { clearVoiceDraft(); clearVoicePlayback(); });
     }
 
+    function clearPdfSelection() {
+      document.getElementById("chat-pdf").value = "";
+      document.getElementById("chat-pdf-send").disabled = true;
+    }
+
+    function bindPdfComposer() {
+      const input = document.getElementById("chat-pdf");
+      const send = document.getElementById("chat-pdf-send");
+      input.addEventListener("change", () => {
+        const file = input.files[0];
+        if (file && (!/\.pdf$/i.test(file.name) || !file.size || file.size > 3 * 1024 * 1024)) {
+          clearPdfSelection();
+          showToast("Choose a valid PDF up to 3 MB.");
+          return;
+        }
+        send.disabled = !file;
+      });
+      send.addEventListener("click", async () => {
+        const file = input.files[0];
+        const leadId = state.activeLeadId;
+        if (!file || !leadId || state.composerMode !== "reply" || send.disabled) return;
+        input.disabled = true;
+        send.disabled = true;
+        try {
+          const pdfBase64 = await readFileBase64(file);
+          if (input.files[0] !== file || state.activeLeadId !== leadId || state.composerMode !== "reply") return;
+          await apiFetch("/api/messages", { method: "POST", body: JSON.stringify({
+            lead_id: leadId, mode: "document", pdf_base64: pdfBase64, pdf_filename: file.name,
+          }) });
+          clearPdfSelection();
+          showToast("PDF submitted to WhatsApp.");
+          if (state.activeLeadId === leadId) await refreshChatMessages(leadId);
+        } catch (error) {
+          if (state.activeLeadId === leadId && error.code === 131070 && !state.user?.team_role) {
+            document.getElementById("btn-take-thread").classList.remove("hidden");
+          }
+          showToast(error.message);
+        } finally {
+          input.disabled = false;
+          send.disabled = !input.files.length;
+        }
+      });
+    }
+
     function bindEvents() {
       bindVoiceNotes();
+      bindPdfComposer();
       const teamStatus = document.getElementById("team-status");
       document.getElementById("btn-team").addEventListener("click", async () => {
         document.getElementById("team-dialog").showModal();

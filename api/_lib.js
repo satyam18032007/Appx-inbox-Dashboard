@@ -209,6 +209,8 @@ async function sendMetaWhatsApp({
   mediaUrl = "",
   mediaType = "document",
   audioMediaId = "",
+  documentMediaId = "",
+  documentFilename = "",
 }) {
   if (!user.whatsapp_token || !user.phone_number_id) {
     throw new Error("Meta WhatsApp Cloud API not connected.");
@@ -235,6 +237,11 @@ async function sendMetaWhatsApp({
     payload = { messaging_product: "whatsapp", to: toPhone, type: "template", template: tpl };
   } else if (mode === "voice" && audioMediaId) {
     payload = { messaging_product: "whatsapp", to: toPhone, type: "audio", audio: { id: audioMediaId, voice: true } };
+  } else if (mode === "document" && documentMediaId) {
+    payload = {
+      messaging_product: "whatsapp", to: toPhone, type: "document",
+      document: { id: documentMediaId, filename: documentFilename },
+    };
   } else if (mode === "media" && mediaUrl) {
     const mType = ["image", "document", "video"].includes(mediaType) ? mediaType : "document";
     payload = {
@@ -668,6 +675,7 @@ module.exports = {
   verifyMetaCredentials,
   downloadMetaMediaBase64,
   uploadWhatsAppVoice,
+  uploadWhatsAppMedia,
   sendMetaWhatsApp,
   describeWhatsAppTemplate,
   getApprovedWhatsAppTemplate,
