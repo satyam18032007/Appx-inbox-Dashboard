@@ -223,7 +223,7 @@
             <span id="voice-status" role="status"></span>
           </div>
           <div id="pdf-composer" class="hidden flex flex-wrap items-center gap-2 text-xs">
-            <label for="chat-pdf" class="font-medium text-slate-700">Attach PDF (up to 3 MB)</label>
+            <label for="chat-pdf" class="font-medium text-slate-700">Attach PDF (up to 20 MB)</label>
             <input id="chat-pdf" type="file" accept=".pdf,application/pdf" class="max-w-full text-xs" />
             <button type="button" id="chat-pdf-send" disabled class="rounded-lg border border-indigo-200 px-3 py-2 text-indigo-700 disabled:opacity-50">Send PDF</button>
           </div>
@@ -954,7 +954,7 @@
           const uploadLabel = document.createElement("label");
           uploadLabel.className = "col-span-2 block";
           uploadLabel.textContent = pdfUpload
-            ? "Or choose a PDF from this device (up to 3 MB)"
+            ? "Or choose a PDF from this device (up to 20 MB)"
             : "Or choose a JPG or PNG from this device (up to 3 MB)";
           const upload = document.createElement("input");
           upload.type = "file";
@@ -995,8 +995,8 @@
       const media = panel.querySelector("[data-template-media]");
       const file = panel.querySelector("[data-template-file]")?.files[0];
       const pdf = option.dataset.headerFormat === "DOCUMENT";
-      if (file && (file.size === 0 || file.size > 3 * 1024 * 1024 || (pdf && !/\.pdf$/i.test(file.name)))) {
-        throw new Error(pdf ? "Choose a PDF up to 3 MB." : "Choose a JPG or PNG up to 3 MB.");
+      if (file && (pdf ? !isChatPdf(file) : (!file.size || file.size > 3 * 1024 * 1024))) {
+        throw new Error(pdf ? "Choose a valid PDF up to 20 MB." : "Choose a JPG or PNG up to 3 MB.");
       }
       if (media && !file && !/^https:\/\//i.test(media.value.trim())) {
         media.focus();
@@ -1012,7 +1012,7 @@
         template_params: fields.map(field => field.value.trim()),
         template_media_url: file ? "" : media?.value.trim() || "",
         ...(file ? (pdf
-          ? { pdf_base64: await readFileBase64(file), pdf_filename: file.name }
+          ? { pdfFile: file }
           : { template_image_base64: await readFileBase64(file) }) : {}),
       };
     }
@@ -1569,14 +1569,41 @@
       document.getElementById("chat-pdf-send").disabled = true;
     }
 
+    function isChatPdf(file) {
+      return /\.pdf$/i.test(file.name) && file.size > 0 && file.size <= 20 * 1024 * 1024;
+    }
+
+    async function stageChatPdf(file, leadId, mode) {
+      const { path, uploadUrl } = await apiFetch("/api/messages?action=pdf_upload", {
+        method: "POST",
+        body: JSON.stringify({ lead_id: leadId, mode, pdf_size: file.size }),
+      });
+      const form = new FormData();
+      form.append("cacheControl", "0");
+      form.append("", new Blob([file], { type: "application/pdf" }), file.name);
+      const uploaded = await fetch(uploadUrl, { method: "PUT", body: form });
+      if (!uploaded.ok) throw new Error("PDF upload failed. Please try again.");
+      return { pdf_path: path, pdf_filename: file.name };
+    }
+
+    async function discardChatPdf(pdf, leadId, mode) {
+      try {
+        await apiFetch("/api/messages?action=pdf_discard", {
+          method: "POST", body: JSON.stringify({ lead_id: leadId, mode, ...pdf }),
+        });
+      } catch {
+        // A discarded upload should not interrupt the active chat.
+      }
+    }
+
     function bindPdfComposer() {
       const input = document.getElementById("chat-pdf");
       const send = document.getElementById("chat-pdf-send");
       input.addEventListener("change", () => {
         const file = input.files[0];
-        if (file && (!/\.pdf$/i.test(file.name) || !file.size || file.size > 3 * 1024 * 1024)) {
+        if (file && !isChatPdf(file)) {
           clearPdfSelection();
-          showToast("Choose a valid PDF up to 3 MB.");
+          showToast("Choose a valid PDF up to 20 MB.");
           return;
         }
         send.disabled = !file;
@@ -1588,12 +1615,15 @@
         input.disabled = true;
         send.disabled = true;
         try {
-          const pdfBase64 = await readFileBase64(file);
-          if (input.files[0] !== file || state.activeLeadId !== leadId || state.composerMode !== "reply") return;
+          const pdf = await stageChatPdf(file, leadId, "document");
+          if (input.files[0] !== file || state.activeLeadId !== leadId || state.composerMode !== "reply") {
+            await discardChatPdf(pdf, leadId, "document");
+            return;
+          }
           await apiFetch("/api/messages", { method: "POST", body: JSON.stringify({
-            lead_id: leadId, mode: "document", pdf_base64: pdfBase64, pdf_filename: file.name,
+            lead_id: leadId, mode: "document", ...pdf,
           }) });
-          clearPdfSelection();
+          if (state.activeLeadId === leadId) clearPdfSelection();
           showToast("PDF submitted to WhatsApp.");
           if (state.activeLeadId === leadId) await refreshChatMessages(leadId);
         } catch (error) {
@@ -1899,18 +1929,24 @@ Regards,
         if (mode === "reply" && !body) return;
         submit.disabled = true;
         try {
-          const templateFields = mode === "template"
+          const { pdfFile, ...templateFields } = mode === "template"
             ? await readTemplateValues("template-select-dropdown", template_name, template_lang) : {};
           if (leadId !== state.activeLeadId || mode !== state.composerMode) return;
           const freshTest = document.getElementById("fresh-coaching-test");
           const fresh_coaching_test = mode === "template" && freshTest.checked;
           if (fresh_coaching_test && !confirm("Send this template to your test number? A YES will reset this chat’s coaching stage and demo status.")) return;
-          await apiFetch("/api/messages", { method: "POST", body: JSON.stringify({ lead_id: leadId, body, mode, template_name, template_lang, fresh_coaching_test, ...templateFields }) });
+          const pdf = pdfFile ? await stageChatPdf(pdfFile, leadId, mode) : {};
+          const templateFile = document.querySelector("#inbox-template-values input[data-template-file]");
+          if (state.activeLeadId !== leadId || state.composerMode !== mode || (pdfFile && templateFile?.files[0] !== pdfFile)) {
+            if (pdfFile) await discardChatPdf(pdf, leadId, mode);
+            return;
+          }
+          await apiFetch("/api/messages", { method: "POST", body: JSON.stringify({ lead_id: leadId, body, mode, template_name, template_lang, fresh_coaching_test, ...templateFields, ...pdf }) });
           freshTest.checked = false;
           if (leadId === state.activeLeadId) {
-            if (templateFields.pdf_base64) {
+            if (pdfFile) {
               const file = document.querySelector("#inbox-template-values input[data-template-file]");
-              if (file?.accept.includes("application/pdf")) file.value = "";
+              if (file?.files[0] === pdfFile) file.value = "";
             }
             input.value = "";
             takeThread.classList.add("hidden");

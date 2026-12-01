@@ -1,10 +1,30 @@
+const { randomUUID } = require("node:crypto");
 const { Readable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
-const { getSupabase, requireUser, normalizePhone, downloadMetaMediaBase64, fetchMetaMedia, uploadWhatsAppVoice, uploadWhatsAppPdf, sendMetaWhatsApp, getApprovedWhatsAppTemplate, formatSentTemplate, resolveTemplateHeader, takeWhatsAppThread, COACHING_TEST_MARKER, getGeminiApiKey } = require("./_lib");
+const { getSupabase, requireUser, normalizePhone, downloadMetaMediaBase64, fetchMetaMedia, uploadWhatsAppVoice, uploadWhatsAppPdf, uploadWhatsAppPdfBytes, CHAT_PDF_MAX_BYTES, ASSET_BUCKET, ensurePrivateAssetStorage, sendMetaWhatsApp, getApprovedWhatsAppTemplate, formatSentTemplate, resolveTemplateHeader, takeWhatsAppThread, COACHING_TEST_MARKER, getGeminiApiKey } = require("./_lib");
 
 const imageExtensions = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
+async function uploadStagedPdf(user, bucket, path, filename) {
+  const { data: file, error } = await bucket.download(path);
+  if (error || !file) throw new Error("PDF upload is missing. Select the file and try again.");
+  if (file.size > CHAT_PDF_MAX_BYTES) throw new Error("Choose a PDF up to 20 MB.");
+  return uploadWhatsAppPdfBytes(user, Buffer.from(await file.arrayBuffer()), filename);
+}
+
 module.exports = async (req, res) => {
+  let cleanupPdf;
+  const discardPdf = async () => {
+    if (!cleanupPdf) return;
+    const remove = cleanupPdf;
+    cleanupPdf = null;
+    try {
+      const { error } = await remove();
+      if (error) console.warn("Temporary chat PDF cleanup failed.");
+    } catch {
+      console.warn("Temporary chat PDF cleanup failed.");
+    }
+  };
   try {
     const user = await requireUser(req, res, "messages");
     if (!user) return;
@@ -70,9 +90,24 @@ module.exports = async (req, res) => {
     }
 
     if (req.method === "POST") {
-      const { lead_id, body = "", mode = "reply", template_name = "", template_lang = "en", template_params = [], template_media_url = "", template_image_base64, voice_base64, pdf_base64, pdf_filename, fresh_coaching_test = false } = req.body || {};
+      const { lead_id, body = "", mode = "reply", template_name = "", template_lang = "en", template_params = [], template_media_url = "", template_image_base64, voice_base64, pdf_base64, pdf_path, pdf_filename, pdf_size, fresh_coaching_test = false } = req.body || {};
       const leadId = Number(lead_id);
-      if (!leadId) return res.status(400).json({ error: "lead_id required." });
+      if (!Number.isSafeInteger(leadId) || leadId < 1) return res.status(400).json({ error: "lead_id required." });
+      const preparingPdf = req.query.action === "pdf_upload";
+      const pdfPrefix = `${user.id}/chat-pdfs/${leadId}/`;
+      if (pdf_path !== undefined && (typeof pdf_path !== "string" || !pdf_path.startsWith(pdfPrefix) ||
+          !/^[a-f0-9-]{36}\.pdf$/.test(pdf_path.slice(pdfPrefix.length)) ||
+          pdf_base64 !== undefined || !["document", "template"].includes(mode))) {
+        return res.status(400).json({ error: "Invalid chat PDF upload." });
+      }
+      if (pdf_path) {
+        const bucket = sb.storage.from(ASSET_BUCKET);
+        cleanupPdf = () => bucket.remove([pdf_path]);
+        if (req.query.action === "pdf_discard") {
+          await discardPdf();
+          return res.status(204).end();
+        }
+      }
 
       if (!["reply", "template", "voice", "document", "take_control"].includes(mode)) {
         return res.status(400).json({ error: "Invalid messaging action." });
@@ -84,7 +119,7 @@ module.exports = async (req, res) => {
       if (mode === "reply" && !cleanText) {
         return res.status(400).json({ error: "Message text cannot be empty." });
       }
-      if (mode === "template" && !template_name) {
+      if (mode === "template" && !template_name && !preparingPdf) {
         return res.status(400).json({ error: "Template name is required in Template mode." });
       }
 
@@ -112,6 +147,21 @@ module.exports = async (req, res) => {
         return res.status(400).json({ error: "Reply window closed. Choose an approved template to start the conversation.", code: "reply_window_closed" });
       }
 
+      if (preparingPdf) {
+        if (!["document", "template"].includes(mode) || !Number.isSafeInteger(pdf_size) ||
+            pdf_size < 1 || pdf_size > CHAT_PDF_MAX_BYTES) {
+          return res.status(400).json({ error: "Choose a PDF up to 20 MB." });
+        }
+        if (!user.whatsapp_token || !/^\d+$/.test(user.phone_number_id || "")) {
+          return res.status(400).json({ error: "Connect WhatsApp first." });
+        }
+        await ensurePrivateAssetStorage(sb);
+        const path = pdfPrefix + randomUUID() + ".pdf";
+        const { data, error } = await sb.storage.from(ASSET_BUCKET).createSignedUploadUrl(path, { upsert: false });
+        if (error) throw error;
+        return res.status(200).json({ path, uploadUrl: data.signedUrl });
+      }
+
       let audioMediaId;
       let documentMediaId;
       let documentFilename;
@@ -127,7 +177,9 @@ module.exports = async (req, res) => {
         audioMediaId = await uploadWhatsAppVoice(user, audio);
       }
       if (mode === "document") {
-        const document = await uploadWhatsAppPdf(user, pdf_base64, pdf_filename);
+        const document = pdf_path
+          ? await uploadStagedPdf(user, sb.storage.from(ASSET_BUCKET), pdf_path, pdf_filename)
+          : await uploadWhatsAppPdf(user, pdf_base64, pdf_filename);
         documentFilename = document.filename;
         documentMediaId = document.id;
       }
@@ -155,7 +207,15 @@ module.exports = async (req, res) => {
       if (approvedTemplate) {
         try {
           storedBody = formatSentTemplate(approvedTemplate, template_params);
-          templateHeader = await resolveTemplateHeader(user, approvedTemplate, template_media_url, template_image_base64, pdf_base64, pdf_filename);
+          if (pdf_path) {
+            if (approvedTemplate.header_format !== "DOCUMENT" || template_media_url || template_image_base64 !== undefined) {
+              throw new Error("Select an approved Document header template and attach one PDF.");
+            }
+            const document = await uploadStagedPdf(user, sb.storage.from(ASSET_BUCKET), pdf_path, pdf_filename);
+            templateHeader = { type: "header", parameters: [{ type: "document", document }] };
+          } else {
+            templateHeader = await resolveTemplateHeader(user, approvedTemplate, template_media_url, template_image_base64, pdf_base64, pdf_filename);
+          }
           const attachedPdf = templateHeader?.parameters[0]?.document?.filename;
           if (attachedPdf) storedBody += `\n[PDF] ${attachedPdf}`;
         } catch (error) {
@@ -163,6 +223,7 @@ module.exports = async (req, res) => {
         }
       }
 
+      await discardPdf();
       // Send live via Meta WhatsApp Cloud API (throws real error if not connected or Meta rejects)
       const waMsgId = await sendMetaWhatsApp({
         user,
@@ -211,5 +272,7 @@ module.exports = async (req, res) => {
       return res.status(409).json({ error: "Another app controls this chat. Ask the workspace owner to take control.", code: 131070 });
     }
     return res.status(400).json({ error: err.message || "WhatsApp action failed", code: err.metaCode });
+  } finally {
+    await discardPdf();
   }
 };

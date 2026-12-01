@@ -1,5 +1,5 @@
 const { randomUUID } = require("node:crypto");
-const { getSupabase, requireUser, sanitizeUser, getGeminiApiKey, generateGeminiText, runGeminiSalesAgent, ASSET_BUCKET, ASSET_MEDIA } = require("./_lib");
+const { getSupabase, requireUser, sanitizeUser, getGeminiApiKey, generateGeminiText, runGeminiSalesAgent, ASSET_BUCKET, ASSET_MEDIA, ensurePrivateAssetStorage } = require("./_lib");
 
 module.exports = async (req, res) => {
   try {
@@ -56,18 +56,7 @@ module.exports = async (req, res) => {
       if (!format || !Number.isSafeInteger(size) || size < 1 || size > format.maxMB * 1024 * 1024) {
         return res.status(400).json({ error: "Use JPG/PNG up to 5 MB, MP4 up to 16 MB, or PDF up to 25 MB." });
       }
-      const { data: bucket } = await sb.storage.getBucket(ASSET_BUCKET);
-      if (!bucket) {
-        const { error } = await sb.storage.createBucket(ASSET_BUCKET, {
-          public: false, fileSizeLimit: 25 * 1024 * 1024, allowedMimeTypes: Object.keys(ASSET_MEDIA),
-        });
-        if (error) {
-          const { data: existing } = await sb.storage.getBucket(ASSET_BUCKET);
-          if (!existing || existing.public) throw error;
-        }
-      } else if (bucket.public) {
-        throw new Error("Brochure storage must be private.");
-      }
+      await ensurePrivateAssetStorage(sb);
       const path = `${user.id}/${randomUUID()}.${format.extension}`;
       const { data, error } = await sb.storage.from(ASSET_BUCKET).createSignedUploadUrl(path, { upsert: false });
       if (error) throw error;

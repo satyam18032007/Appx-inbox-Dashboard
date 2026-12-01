@@ -188,12 +188,18 @@ async function uploadWhatsAppVoice(user, data) {
   return uploadWhatsAppMedia(user, data, "audio/ogg", "voice-note.ogg", "voice note");
 }
 
+const CHAT_PDF_MAX_BYTES = 20 * 1024 * 1024;
+
 async function uploadWhatsAppPdf(user, base64, filename) {
   // Keep the encoded file below Vercel's default request limit.
   if (typeof base64 !== "string" || base64.length > 4 * 1024 * 1024) {
     throw new Error("Choose a PDF up to 3 MB.");
   }
-  const pdf = Buffer.from(base64, "base64");
+  return uploadWhatsAppPdfBytes(user, Buffer.from(base64, "base64"), filename);
+}
+
+async function uploadWhatsAppPdfBytes(user, pdf, filename) {
+  if (pdf.length > CHAT_PDF_MAX_BYTES) throw new Error("Choose a PDF up to 20 MB.");
   if (pdf.toString("ascii", 0, 5) !== "%PDF-" ||
       typeof filename !== "string" || !/\.pdf$/i.test(filename)) {
     throw new Error("Choose a valid PDF file.");
@@ -214,7 +220,7 @@ async function uploadWhatsAppMedia(user, data, mimeType, filename, label) {
     method: "POST",
     headers: { Authorization: `Bearer ${user.whatsapp_token}` },
     body: form,
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(mimeType === "application/pdf" ? 40000 : 15000),
   });
   const result = await response.json();
   if (!response.ok || !result.id) throw new Error(result.error?.message || `Meta could not upload the ${label}.`);
@@ -495,6 +501,21 @@ const ASSET_MEDIA = {
   "application/pdf": { type: "document", extension: "pdf", maxMB: 25 },
 };
 
+async function ensurePrivateAssetStorage(sb) {
+  const { data: bucket } = await sb.storage.getBucket(ASSET_BUCKET);
+  if (bucket) {
+    if (bucket.public) throw new Error("File storage must be private.");
+    return;
+  }
+  const { error } = await sb.storage.createBucket(ASSET_BUCKET, {
+    public: false, fileSizeLimit: 25 * 1024 * 1024, allowedMimeTypes: Object.keys(ASSET_MEDIA),
+  });
+  if (error) {
+    const { data: existing } = await sb.storage.getBucket(ASSET_BUCKET);
+    if (!existing || existing.public) throw error;
+  }
+}
+
 function selectAssetKit(kits, detectedCategory) {
   const category = String(detectedCategory || "").trim().toLowerCase();
   if (!category) return null;
@@ -709,6 +730,8 @@ module.exports = {
   fetchMetaMedia,
   uploadWhatsAppVoice,
   uploadWhatsAppPdf,
+  uploadWhatsAppPdfBytes,
+  CHAT_PDF_MAX_BYTES,
   sendMetaWhatsApp,
   describeWhatsAppTemplate,
   getApprovedWhatsAppTemplate,
@@ -725,6 +748,7 @@ module.exports = {
   CAMPAIGN_SUBJECT_QUESTION,
   ASSET_BUCKET,
   ASSET_MEDIA,
+  ensurePrivateAssetStorage,
   selectAssetKit,
   matchCoachingSubject,
   runGeminiSalesAgent,
