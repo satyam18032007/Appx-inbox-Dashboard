@@ -667,6 +667,13 @@
     <p id="team-status" role="status" class="mt-3 text-sm text-slate-700"></p>
   </dialog>
 
+  <dialog id="chat-attachment-preview" aria-labelledby="chat-attachment-title" class="m-auto w-[92vw] max-w-4xl rounded-2xl bg-white p-4 text-slate-900 shadow-xl backdrop:bg-slate-950/60">
+    <div class="mb-3 flex items-center justify-between gap-3">
+      <h2 id="chat-attachment-title" class="min-w-0 break-all text-sm font-semibold"></h2>
+      <form method="dialog"><button class="rounded border border-slate-200 px-3 py-1.5 text-sm">Close</button></form>
+    </div>
+    <div id="chat-attachment-content"></div>
+  </dialog>
   <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-[#1e1736] text-white text-xs sm:text-sm px-4 py-2.5 rounded-lg shadow-lg"></div>
 
   <script>
@@ -735,7 +742,7 @@
         </div>`).join("");
     }
 
-    async function apiFetch(url, options = {}) {
+    async function apiFetch(url, { asAttachment = false, ...options } = {}) {
       const headers = { ...(options.headers || {}) };
       if (options.body && typeof options.body === "string") headers["Content-Type"] = "application/json";
       const token = state.token;
@@ -747,6 +754,10 @@
         own.searchParams.delete("workspace");
         own.hash = "access-revoked";
         location.replace(own);
+      }
+      if (asAttachment && res.ok) {
+        const filename = res.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1];
+        return { blob: await res.blob(), filename: filename || "attachment" };
       }
       const data = await res.json().catch(() => ({}));
       if (res.status === 401 && token && token === state.token && url !== "/api/auth") {
@@ -766,6 +777,7 @@
     }
 
     function signOutLocal() {
+      document.getElementById("chat-attachment-preview").close();
       clearPdfSelection();
       clearVoiceDraft();
       clearVoicePlayback();
@@ -1223,11 +1235,19 @@
       box.innerHTML = messages.length
         ? messages.map(m => {
           const isOut = m.direction === "outgoing";
+          const attachment = !isOut && ["image", "pdf"].includes(m.attachment?.kind) ? m.attachment : null;
           return `
             <div class="flex ${isOut ? "justify-end" : "justify-start"}">
               <div class="max-w-[75%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${isOut ? "appx-bubble-out rounded-br-sm" : "bg-white border border-slate-200 text-slate-900 rounded-bl-sm"}">
                 <div class="whitespace-pre-wrap">${escapeHtml(String(m.body || "").replace(/\n\[AppX coaching (?:follow-up enabled|test ready|test used)\]$/, "").replace(/^\[Template: [^\]\n]+\]\n(?=\S)/, ""))}</div>
                 ${m.audio_media_id ? `<div class="mt-2"><button type="button" data-play-voice="${escapeHtml(m.id)}" class="rounded border px-2 py-1 text-xs">Play voice note</button></div>` : ""}
+                ${attachment ? `<div class="mt-2 space-y-2">
+                  ${attachment.filename ? `<div class="break-all text-xs text-slate-600">${escapeHtml(attachment.filename)}</div>` : ""}
+                  <div class="flex flex-wrap gap-2">
+                    <button type="button" data-attachment-id="${escapeHtml(m.id)}" data-attachment-action="preview" class="rounded border border-slate-200 px-2 py-1 text-xs disabled:opacity-50">View ${attachment.kind === "pdf" ? "PDF" : "image"}</button>
+                    <button type="button" data-attachment-id="${escapeHtml(m.id)}" data-attachment-action="download" class="rounded border border-slate-200 px-2 py-1 text-xs disabled:opacity-50">Download</button>
+                  </div>
+                </div>` : ""}
                 <div class="text-[10px] ${isOut ? "text-indigo-900/60 text-right" : "text-slate-400"} mt-1">
                   ${escapeHtml(fmtTime(m.created_at))} ${isOut ? `· ${escapeHtml(m.delivery_status || "Sent")}` : ""}
                 </div>
@@ -1588,9 +1608,65 @@
       });
     }
 
+    function bindChatAttachments() {
+      const dialog = document.getElementById("chat-attachment-preview");
+      const content = document.getElementById("chat-attachment-content");
+      const title = document.getElementById("chat-attachment-title");
+      let previewUrl;
+      const clearPreview = () => {
+        content.replaceChildren();
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = null;
+      };
+      dialog.addEventListener("close", () => { if (!dialog.open) clearPreview(); });
+      document.getElementById("chat-messages").addEventListener("click", async event => {
+        const button = event.target.closest("[data-attachment-id]");
+        const leadId = state.activeLeadId;
+        if (!button || button.disabled || !leadId) return;
+        const token = state.token;
+        button.disabled = true;
+        try {
+          const query = new URLSearchParams({ lead_id: leadId, attachment_id: button.dataset.attachmentId });
+          const { blob, filename } = await apiFetch(`/api/messages?${query}`, { asAttachment: true });
+          if (state.activeLeadId !== leadId || state.token !== token) return;
+          const url = URL.createObjectURL(blob);
+          if (button.dataset.attachmentAction === "download") {
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = filename;
+            document.body.append(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 30000);
+            return;
+          }
+          clearPreview();
+          previewUrl = url;
+          title.textContent = filename;
+          const isPdf = blob.type === "application/pdf";
+          const viewer = document.createElement(isPdf ? "iframe" : "img");
+          if (isPdf) {
+            viewer.title = filename;
+            viewer.className = "h-[75vh] w-full rounded border border-slate-200";
+          } else {
+            viewer.alt = filename;
+            viewer.className = "mx-auto max-h-[75vh] max-w-full object-contain";
+          }
+          viewer.src = url;
+          content.replaceChildren(viewer);
+          if (!dialog.open) dialog.showModal();
+        } catch (error) {
+          showToast(error.message);
+        } finally {
+          button.disabled = false;
+        }
+      });
+    }
+
     function bindEvents() {
       bindVoiceNotes();
       bindPdfComposer();
+      bindChatAttachments();
       const teamStatus = document.getElementById("team-status");
       document.getElementById("btn-team").addEventListener("click", async () => {
         document.getElementById("team-dialog").showModal();

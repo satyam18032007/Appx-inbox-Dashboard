@@ -1,4 +1,8 @@
-const { getSupabase, requireUser, normalizePhone, downloadMetaMediaBase64, uploadWhatsAppVoice, uploadWhatsAppPdf, sendMetaWhatsApp, getApprovedWhatsAppTemplate, formatSentTemplate, resolveTemplateHeader, takeWhatsAppThread, COACHING_TEST_MARKER, getGeminiApiKey } = require("./_lib");
+const { Readable } = require("node:stream");
+const { pipeline } = require("node:stream/promises");
+const { getSupabase, requireUser, normalizePhone, downloadMetaMediaBase64, fetchMetaMedia, uploadWhatsAppVoice, uploadWhatsAppPdf, sendMetaWhatsApp, getApprovedWhatsAppTemplate, formatSentTemplate, resolveTemplateHeader, takeWhatsAppThread, COACHING_TEST_MARKER, getGeminiApiKey } = require("./_lib");
+
+const imageExtensions = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
 module.exports = async (req, res) => {
   try {
@@ -9,6 +13,36 @@ module.exports = async (req, res) => {
     if (req.method === "GET") {
       const leadId = Number(req.query.lead_id);
       if (!leadId) return res.status(400).json({ error: "lead_id required." });
+
+      if (req.query.attachment_id !== undefined) {
+        const id = String(req.query.attachment_id);
+        if (!/^[1-9]\d*$/.test(id)) return res.status(400).json({ error: "Invalid attachment ID." });
+        const { data: message, error } = await sb.from("messages").select("attachment")
+          .eq("id", id).eq("lead_id", leadId).eq("user_id", user.id).eq("direction", "incoming").maybeSingle();
+        if (error) throw error;
+        const attachment = message?.attachment;
+        if (!/^\d+$/.test(attachment?.id || "") || !["pdf", "image"].includes(attachment.kind)) {
+          return res.status(404).json({ error: "Attachment not found." });
+        }
+        const media = await fetchMetaMedia(user, attachment.id, AbortSignal.timeout(30000));
+        if (!media) return res.status(410).json({ error: "This file is no longer available from WhatsApp. Ask the sender to resend it." });
+        const mime = String(media.mimeType || "").split(";")[0].trim().toLowerCase();
+        const extension = attachment.kind === "pdf"
+          ? (mime === "application/pdf" ? "pdf" : "")
+          : (Object.hasOwn(imageExtensions, mime) ? imageExtensions[mime] : "");
+        if (!extension) {
+          await media.response.body.cancel();
+          return res.status(415).json({ error: "This attachment format cannot be opened in AppX." });
+        }
+        const name = String(attachment.filename || "").replace(/[^a-z0-9. _-]/gi, "_").slice(0, 180).trim();
+        const filename = (name.replace(/\.[^.]+$/, "") || `whatsapp-${attachment.kind}-${id}`) + "." + extension;
+        res.setHeader("Content-Type", mime);
+        res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.status(200);
+        await pipeline(Readable.fromWeb(media.response.body), res);
+        return;
+      }
 
       if (req.query.audio_id) {
         const id = String(req.query.audio_id);
@@ -172,6 +206,7 @@ module.exports = async (req, res) => {
 
     return res.status(405).json({ error: "Method not allowed" });
   } catch (err) {
+    if (res.headersSent || res.destroyed) return;
     if (err.metaCode === 131070) {
       return res.status(409).json({ error: "Another app controls this chat. Ask the workspace owner to take control.", code: 131070 });
     }

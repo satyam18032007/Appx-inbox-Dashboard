@@ -203,12 +203,21 @@ module.exports = async (req, res) => {
             const mtype = msg.type || "text";
             let text = "";
             const audioId = mtype === "audio" ? msg.audio?.id : null;
+            const media = mtype === "image" ? msg.image
+              : mtype === "document" && (msg.document?.mime_type === "application/pdf" || /\.pdf$/i.test(msg.document?.filename || ""))
+                ? msg.document : null;
+            const attachment = /^\d+$/.test(media?.id || "") ? {
+              id: String(media.id), kind: mtype === "image" ? "image" : "pdf",
+              filename: String(media.filename || "").slice(0, 180),
+            } : null;
             if (mtype === "text") text = msg.text?.body || "";
             else if (mtype === "button") text = msg.button?.text || "[Button Reply]";
             else if (mtype === "interactive") {
               text = msg.interactive?.button_reply?.title || msg.interactive?.list_reply?.title || "[Interactive Reply]";
             } else if (mtype === "audio" && msg.audio?.id) {
               text = "[Voice Note received]";
+            } else if (attachment) {
+              text = media.caption || (attachment.kind === "pdf" ? "[PDF received]" : "[Image received]");
             } else {
               text = `[${mtype} message]`;
             }
@@ -270,6 +279,7 @@ module.exports = async (req, res) => {
               body: text,
               wa_message_id: waId,
               ...(audioId ? { audio_media_id: String(audioId) } : {}),
+              ...(attachment ? { attachment } : {}),
               delivery_status: "received",
             });
             if (insertError?.code === "23505") continue;

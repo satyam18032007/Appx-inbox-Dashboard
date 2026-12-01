@@ -143,11 +143,12 @@ async function verifyMetaCredentials(token, phoneNumberId, version = "v21.0") {
   };
 }
 
-async function downloadMetaMediaBase64(user, mediaId, maxBytes = 12 * 1024 * 1024) {
+async function fetchMetaMedia(user, mediaId, signal) {
   if (!user.whatsapp_token || !mediaId) return null;
   const version = user.graph_version || "v21.0";
   const metaResp = await fetch(`https://graph.facebook.com/${version}/${encodeURIComponent(mediaId)}`, {
     headers: { Authorization: `Bearer ${user.whatsapp_token}` },
+    signal,
   });
   if (!metaResp.ok) return null;
   const metaData = await metaResp.json();
@@ -159,8 +160,16 @@ async function downloadMetaMediaBase64(user, mediaId, maxBytes = 12 * 1024 * 102
   const binResp = await fetch(mediaUrl, {
     redirect: "error",
     headers: { Authorization: `Bearer ${user.whatsapp_token}` },
+    signal,
   });
-  if (!binResp.ok) return null;
+  if (!binResp.ok || !binResp.body) return null;
+  return { mimeType: metaData.mime_type || binResp.headers.get("content-type"), response: binResp };
+}
+
+async function downloadMetaMediaBase64(user, mediaId, maxBytes = 12 * 1024 * 1024) {
+  const media = await fetchMetaMedia(user, mediaId);
+  if (!media) return null;
+  const { response: binResp } = media;
   if (Number(binResp.headers.get("content-length")) > maxBytes) return null;
   const chunks = [];
   let size = 0;
@@ -170,7 +179,7 @@ async function downloadMetaMediaBase64(user, mediaId, maxBytes = 12 * 1024 * 102
     chunks.push(chunk);
   }
   return {
-    mimeType: metaData.mime_type || "audio/ogg",
+    mimeType: media.mimeType || "audio/ogg",
     base64: Buffer.concat(chunks).toString("base64"),
   };
 }
@@ -697,6 +706,7 @@ module.exports = {
   sanitizeUser,
   verifyMetaCredentials,
   downloadMetaMediaBase64,
+  fetchMetaMedia,
   uploadWhatsAppVoice,
   uploadWhatsAppPdf,
   sendMetaWhatsApp,
