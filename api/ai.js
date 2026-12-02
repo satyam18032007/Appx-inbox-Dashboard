@@ -1,4 +1,5 @@
 const { randomUUID } = require("node:crypto");
+const { manageAutomation } = require("../lib/automation");
 const { getSupabase, requireUser, sanitizeUser, getGeminiApiKey, generateGeminiText, runGeminiSalesAgent, ASSET_BUCKET, ASSET_MEDIA, ensurePrivateAssetStorage } = require("./_lib");
 
 module.exports = async (req, res) => {
@@ -6,6 +7,9 @@ module.exports = async (req, res) => {
     const user = await requireUser(req, res, "ai");
     if (!user) return;
     const sb = getSupabase();
+    if (req.query.action === "workflows" || String(req.query.action || "").startsWith("workflow_")) {
+      return await manageAutomation(req, res, sb, user);
+    }
 
     if (req.method === "GET") {
       const { data: kits = [], error } = await sb

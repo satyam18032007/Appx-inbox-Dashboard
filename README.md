@@ -27,6 +27,8 @@ Apply `workspace_preferences_schema.sql` before deploying the customizable works
 
 Apply `guided_ai_schema.sql` before deploying guided AI setup. New workspace owners answer guided questions during registration. Owners can edit the saved answers or add brochures and offers from **AI Agent**.
 
+Apply `automation_schema.sql` before deploying **Automations**. Owners can describe and revise drafts, test sample WhatsApp messages, approve a version, pause it and review runs. Approved workflows run on eligible inbound WhatsApp text or button replies before the standard AI reply. The first matching rule in the oldest matching automation wins.
+
 ## Step 2: Deploy to Vercel (2 Minutes, One-Time)
 1. Upload this folder (`appx_inbox_vercel`) to a new GitHub repository.
 2. Go to **https://vercel.com** → **Add New → Project** → Import your GitHub repo.

@@ -1,4 +1,5 @@
 const crypto = require("node:crypto");
+const { runApprovedAutomation } = require("../lib/automation");
 const { getSupabase, isBetaExpired, normalizePhone, downloadMetaMediaBase64, sendMetaWhatsApp, sendOwnerAlert, getGeminiApiKey, runGeminiSalesAgent, ASSET_BUCKET, selectAssetKit, matchCoachingSubject, COACHING_TEST_MARKER, COACHING_TEST_USED, CAMPAIGN_FOLLOW_UP_MARKER, CAMPAIGN_FEATURES, CAMPAIGN_SUBJECT_QUESTION } = require("./_lib");
 
 function isAutomatedReply(text) {
@@ -357,6 +358,14 @@ module.exports = async (req, res) => {
             }
 
             if ((automated && (guided || user.beta_ends_at || !existing || lead.assets_sent || lead.reply_type === "Not interested")) || optedOut || lead.reply_type === "Opted out" || (existing && lead === existing)) continue;
+
+            if (!automated && ["text", "button", "interactive"].includes(mtype)) {
+              try {
+                if (await runApprovedAutomation(sb, user, lead, waId, text)) continue;
+              } catch (error) {
+                console.error("Automation lookup failed", { messageId: waId, code: error.code });
+              }
+            }
 
             const answer = text.trim().toLowerCase().replace(/[.!]+$/, "");
             const buttonReply = ["button", "interactive"].includes(mtype);

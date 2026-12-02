@@ -268,6 +268,7 @@ async function sendMetaWhatsApp({
   documentMediaId = "",
   documentFilename = "",
   previewUrl = true,
+  signal,
 }) {
   if (isBetaExpired(user)) throw new Error(BETA_EXPIRED_MESSAGE);
   if (!user.whatsapp_token || !user.phone_number_id) {
@@ -323,6 +324,7 @@ async function sendMetaWhatsApp({
     method: "POST",
     headers: { Authorization: `Bearer ${user.whatsapp_token}`, "Content-Type": "application/json" },
     body: JSON.stringify(payload),
+    signal,
   });
   const data = await resp.json();
   if (!resp.ok) {
