@@ -295,7 +295,7 @@
     <section id="view-dashboard" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold text-slate-900">AppX Sales &amp; Demo Dashboard</h1>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Sales dashboard</h1>
           <p class="text-sm text-slate-500">Live overview of bulk campaigns, AI-qualified demos, follow-ups, and closed sales.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -311,7 +311,7 @@
         <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm"><div class="text-xs font-medium text-slate-500 uppercase">No Response</div><div id="kpi-no-response" class="text-2xl font-bold text-slate-700 mt-1">0</div><div class="text-xs text-slate-500 mt-1">Not replied yet</div></div>
         <div class="bg-white rounded-xl border border-blue-200 p-4 shadow-sm"><div class="text-xs font-medium text-blue-600 uppercase">Demos</div><div class="flex items-baseline gap-2 mt-1"><span id="kpi-demo-booked" class="text-2xl font-bold text-blue-700">0</span><span class="text-xs text-slate-400">/</span><span id="kpi-demo-done" class="text-lg font-semibold text-indigo-700">0</span></div><div class="text-xs text-slate-500 mt-1">Booked / Done</div></div>
         <div class="bg-white rounded-xl border border-amber-200 p-4 shadow-sm"><div class="text-xs font-medium text-amber-600 uppercase">Follow-up Due</div><div id="kpi-followup" class="text-2xl font-bold text-amber-700 mt-1">0</div><div class="text-xs text-slate-500 mt-1">Action needed today</div></div>
-        <div class="bg-emerald-50 rounded-xl border border-emerald-200 p-4 shadow-sm"><div class="text-xs font-medium text-emerald-700 uppercase">App Sold</div><div class="flex items-baseline gap-2 mt-1"><span id="kpi-sold" class="text-2xl font-bold text-emerald-800">0</span><span id="kpi-conv" class="text-xs font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">0%</span></div><div id="kpi-revenue" class="text-xs font-medium text-emerald-700 mt-1">₹0 revenue</div></div>
+        <div class="bg-emerald-50 rounded-xl border border-emerald-200 p-4 shadow-sm"><div class="text-xs font-medium text-emerald-700 uppercase">Deals won</div><div class="flex items-baseline gap-2 mt-1"><span id="kpi-sold" class="text-2xl font-bold text-emerald-800">0</span><span id="kpi-conv" class="text-xs font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">0%</span></div><div id="kpi-revenue" class="text-xs font-medium text-emerald-700 mt-1">₹0 revenue</div></div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -877,7 +877,9 @@
       document.getElementById("app-shell").dataset.role = state.user.team_role || "admin";
       const preferences = state.user.workspace_preferences || {};
       const workspaceName = preferences.name || state.user.name || "AppX Inbox";
-      document.getElementById("workspace-name").textContent = workspaceName;
+      const nameLabel = document.getElementById("workspace-name");
+      nameLabel.textContent = workspaceName;
+      nameLabel.title = workspaceName;
       document.getElementById("app-shell").style.setProperty("--workspace-accent", preferences.accent || "#7469ff");
       const logo = document.getElementById("workspace-logo");
       if (preferences.logo) {
