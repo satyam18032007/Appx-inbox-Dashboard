@@ -471,21 +471,37 @@ function getGeminiApiKey() {
 }
 
 async function generateGeminiText(apiKey, request) {
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent";
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-    body: JSON.stringify(request),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(data?.error?.message || `Gemini request failed (${response.status}).`);
-  }
+  const models = ["gemini-4-hydrogen", "gemini-3.5-flash-lite"];
+  const body = JSON.stringify(request);
+  for (const model of models) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+    let response;
+    try {
+      response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body,
+        signal: AbortSignal.timeout(8000),
+      });
+    } catch (error) {
+      console.warn("Gemini request unavailable", { model, error: error.name });
+      continue;
+    }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      console.warn("Gemini request rejected", { model, status: response.status });
+      if (response.status === 429 || response.status >= 500) continue;
+      throw new Error(`Gemini rejected the request (${response.status}).`);
+    }
 
-  const parts = data?.candidates?.[0]?.content?.parts || [];
-  const text = parts.filter((part) => !part.thought).map((part) => part.text || "").join("").trim();
-  if (!text) throw new Error("Gemini returned no text.");
-  return text;
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const text = parts.filter((part) => !part.thought).map((part) => part.text || "").join("").trim();
+    if (!text) throw new Error("Gemini returned no text.");
+    return text;
+  }
+  const error = new Error("AI is temporarily unavailable. You can still send replies from Inbox.");
+  error.code = "GEMINI_UNAVAILABLE";
+  throw error;
 }
 
 function normalizeSalesDecision(result) {
