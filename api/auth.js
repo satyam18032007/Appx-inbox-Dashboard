@@ -19,6 +19,26 @@ module.exports = async (req, res) => {
     if (!sameOrigin(req)) return res.status(403).json({ error: "Invalid request origin." });
     const action = req.query.action || (req.body && req.body.action) || "login";
 
+    if (action === "workspace_preferences") {
+      const user = await requireUser(req, res, "workspace_preferences");
+      if (!user) return;
+      const { name, accent, home, logo } = req.body || {};
+      const displayName = typeof name === "string" ? name.trim() : "";
+      if (!displayName || displayName.length > 80 || typeof accent !== "string" || !/^#[0-9a-f]{6}$/i.test(accent) ||
+          !["chat", "dashboard", "sheet"].includes(home)) {
+        return res.status(400).json({ error: "Enter a workspace name, a valid brand color and a start page." });
+      }
+      if (typeof logo !== "string" || logo.length > 24000 ||
+          (logo && !/^data:image\/(webp|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(logo))) {
+        return res.status(400).json({ error: "Choose a smaller PNG, JPG or WebP logo." });
+      }
+      const preferences = { name: displayName, accent, home, logo };
+      const { data: updated, error } = await sb.from("users")
+        .update({ workspace_preferences: preferences }).eq("id", user.id).select("*").single();
+      if (error) throw error;
+      return res.status(200).json({ user: sanitizeUser(updated) });
+    }
+
     if (action === "beta_feedback") {
       const user = await requireUser(req, res, "beta_feedback");
       if (!user) return;

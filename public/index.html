@@ -24,9 +24,10 @@
     .sheet-cell-input:focus { outline: none; border-color: #6366f1; background: #ffffff; box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15); }
   </style>
   <style>
-    #app-shell:is([data-role="operator"], [data-role="viewer"]) :is([data-tab="ai"], #btn-tpl-studio, #mobile-campaign-actions, #btn-meta-setup, #setup-banner, #btn-bulk-open, #btn-sheet-bulk, #btn-dash-bulk, #btn-dash-export, #btn-sheet-export, [data-action="delete-lead"]),
+    #app-shell:is([data-role="operator"], [data-role="viewer"]) :is([data-tab="ai"], #btn-tpl-studio, #btn-workspace-preferences, #btn-meta-setup, #btn-menu-meta, #setup-banner, #btn-bulk-open, #btn-sheet-bulk, #btn-dash-bulk, #btn-dash-export, #btn-sheet-export, [data-action="delete-lead"]),
     #app-shell[data-role="viewer"] :is(#chat-composer, #btn-save-details, #btn-inbox-add, #btn-dash-add-lead) { display: none !important; }
   </style>
+  <link rel="stylesheet" href="/workspace.css" />
   <script src="/keyboard.js" defer></script>
   <script src="/vendor/opus-recorder/recorder.min.js" defer></script>
 </head>
@@ -70,60 +71,55 @@
   </div>
 
   <!-- MAIN APP SHELL -->
-  <div id="app-shell" class="hidden flex-1 flex flex-col min-h-screen">
-    <header class="appx-topbar text-white sticky top-0 z-30 shadow-sm">
-      <div class="max-w-[1600px] mx-auto px-4 h-14 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-8 h-8 rounded-lg bg-violet-300 text-[#1e1736] flex items-center justify-center font-bold text-sm shrink-0">Ax</div>
-          <span class="font-semibold text-sm sm:text-base tracking-tight truncate">AppX Inbox</span>
-
-          <nav class="hidden md:flex items-center gap-1 ml-3 bg-white/10 p-1 rounded-lg" id="main-nav">
-            <button data-tab="chat" class="nav-tab px-3 py-1 rounded-md text-xs font-medium bg-white text-[#1e1736] transition flex items-center gap-1.5">
-              <span>Inbox</span>
-              <span id="nav-unread-badge" class="hidden bg-rose-500 text-white text-[10px] font-bold px-1.5 rounded-full">0</span>
-            </button>
-            <button data-tab="dashboard" class="nav-tab px-3 py-1 rounded-md text-xs font-medium text-violet-100 hover:text-white transition">Dashboard</button>
-            <button data-tab="sheet" class="nav-tab px-3 py-1 rounded-md text-xs font-medium text-violet-100 hover:text-white transition">Excel Sheet</button>
-            <button data-tab="ai" class="nav-tab px-3 py-1 rounded-md text-xs font-medium text-violet-100 hover:text-white transition flex items-center gap-1">
-              <span>AI Agent</span>
-              <span id="nav-ai-dot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
-            </button>
-          </nav>
+  <div id="app-shell" class="hidden">
+    <button id="sidebar-scrim" type="button" aria-label="Close menu" tabindex="-1"></button>
+    <aside id="workspace-sidebar" aria-label="Workspace menu">
+      <div class="workspace-brand">
+        <div id="workspace-logo" class="workspace-logo" aria-hidden="true">Ax</div>
+        <div class="min-w-0">
+          <span id="workspace-name" class="block truncate font-semibold">AppX Inbox</span>
+          <span class="block text-xs text-slate-400">WhatsApp workspace</span>
         </div>
-
-        <div class="flex items-center gap-2 shrink-0">
-          <button id="btn-tpl-studio" class="hidden lg:inline-flex items-center px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-xs text-violet-100 transition">+ Templates</button>
-          <button id="btn-bulk-open" class="hidden lg:inline-flex items-center px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-xs text-violet-100 transition">↑ Bulk CSV</button>
-          <button id="btn-meta-setup" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 text-xs text-white transition">
-            <span id="meta-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-            <span id="meta-status-label" class="hidden sm:inline">Connect WhatsApp API</span>
+      </div>
+      <nav id="main-nav" aria-label="Main navigation" class="workspace-menu">
+        <p>Workspace</p>
+        <button type="button" data-tab="chat" class="nav-tab workspace-link" aria-current="page"><span aria-hidden="true">▤</span>Inbox<span id="nav-unread-badge" class="menu-badge hidden">0</span></button>
+        <button type="button" data-tab="dashboard" class="nav-tab workspace-link"><span aria-hidden="true">◫</span>Dashboard</button>
+        <button type="button" data-tab="sheet" class="nav-tab workspace-link"><span aria-hidden="true">▦</span>Excel Sheet</button>
+        <button type="button" data-tab="ai" class="nav-tab workspace-link"><span aria-hidden="true">✦</span>AI Agent<span id="nav-ai-dot" class="ml-auto w-1.5 h-1.5 rounded-full bg-slate-400"></span></button>
+        <p class="owner-menu-label">Campaigns</p>
+        <button id="btn-tpl-studio" type="button" class="workspace-link"><span aria-hidden="true">▧</span>Templates</button>
+        <button id="btn-bulk-open" type="button" class="workspace-link"><span aria-hidden="true">↑</span>Bulk CSV</button>
+        <p>Manage</p>
+        <button id="btn-menu-meta" type="button" class="workspace-link"><span aria-hidden="true">◎</span>WhatsApp setup</button>
+        <button id="btn-team" type="button" class="workspace-link"><span aria-hidden="true">♧</span>Team</button>
+        <button id="btn-workspace-preferences" type="button" class="workspace-link"><span aria-hidden="true">⚙</span>Customize workspace</button>
+      </nav>
+      <div class="workspace-account">
+        <span id="user-pill" class="block truncate text-xs text-slate-400"></span>
+        <button id="btn-sign-out" type="button" class="workspace-link"><span aria-hidden="true">↪</span>Sign out</button>
+      </div>
+    </aside>
+    <div id="workspace-stage">
+      <header class="workspace-header">
+        <div class="workspace-header-main">
+          <div class="flex items-center gap-3 min-w-0">
+            <button id="btn-workspace-menu" type="button" aria-controls="workspace-sidebar" aria-expanded="false" aria-label="Open workspace menu">☰</button>
+            <span class="hidden sm:inline text-slate-500">Workspace</span><span class="hidden sm:inline text-slate-300" aria-hidden="true">/</span>
+            <span id="workspace-page" class="truncate font-semibold text-slate-900">Inbox</span>
+          </div>
+          <button id="btn-meta-setup" type="button" class="workspace-connect">
+            <span id="meta-status-dot" class="w-2 h-2 shrink-0 rounded-full bg-amber-400"></span>
+            <span id="meta-status-label" class="truncate">Connect WhatsApp</span>
           </button>
-          <button id="btn-team" class="px-3 py-1.5 rounded-md bg-white/10 text-xs text-white">Team</button>
-          <span id="user-pill" class="hidden xl:inline-flex items-center px-2.5 py-1 rounded-full bg-white/10 text-[11px] text-violet-200"></span>
-          <button id="btn-sign-out" class="px-3 py-1.5 rounded-md hover:bg-white/10 text-xs font-medium text-violet-100 hover:text-white transition">Sign out</button>
         </div>
-      </div>
-
-      <div class="md:hidden flex items-center justify-around border-t border-white/10 px-2 py-1.5 text-xs" id="mobile-nav">
-        <button data-tab="chat" class="mob-tab px-2.5 py-1 rounded bg-white text-[#1e1736] font-medium">Inbox</button>
-        <button data-tab="dashboard" class="mob-tab px-2.5 py-1 rounded text-violet-200">Dashboard</button>
-        <button data-tab="sheet" class="mob-tab px-2.5 py-1 rounded text-violet-200">Sheet</button>
-        <button data-tab="ai" class="mob-tab px-2.5 py-1 rounded text-violet-200">AI Agent</button>
-      </div>
-      <div id="mobile-campaign-actions" class="lg:hidden flex flex-wrap items-center gap-2 border-t border-white/10 px-3 py-2">
-        <button id="btn-mobile-bulk" type="button" class="min-h-9 rounded-md bg-white/15 px-3 py-1.5 text-xs font-semibold text-white">Bulk CSV</button>
-        <button id="btn-mobile-tpl" type="button" class="min-h-9 rounded-md bg-white/10 px-3 py-1.5 text-xs font-medium text-white">Templates</button>
-      </div>
-      <div id="beta-banner" class="hidden flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-3 py-2 text-xs">
-        <span id="beta-status"></span>
-        <button id="btn-beta-feedback" type="button" class="rounded-md bg-white/10 px-3 py-1.5 text-white">Send beta feedback</button>
-      </div>
-      <div class="flex flex-wrap items-center gap-2 border-t border-white/10 px-3 py-2 text-xs">
-        <label for="campaign-send-date">Campaign send date (IST)</label>
-        <input id="campaign-send-date" type="date" class="rounded px-2 py-1 text-slate-900" />
-        <button id="clear-campaign-send-date" type="button" class="rounded bg-white/10 px-2 py-1">All dates</button>
-      </div>
-    </header>
+        <div class="workspace-filters">
+          <label for="campaign-send-date">Campaign send date (IST)</label>
+          <input id="campaign-send-date" type="date" />
+          <button id="clear-campaign-send-date" type="button">All dates</button>
+        </div>
+      </header>
+      <main id="workspace-content">
 
     <div id="setup-banner" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
       <div><strong>Setup Pending:</strong> Connect your Meta WhatsApp Cloud API so incoming replies appear automatically.</div>
@@ -131,7 +127,7 @@
     </div>
 
     <!-- VIEW 1: INBOX -->
-    <section id="view-chat" class="flex-1 flex flex-col lg:flex-row lg:h-[calc(100vh-56px)] lg:overflow-hidden bg-white">
+    <section id="view-chat" class="flex-1 flex flex-col lg:flex-row lg:overflow-hidden bg-white">
       <aside class="w-full lg:w-[360px] xl:w-[390px] border-r border-slate-200 flex flex-col lg:h-full shrink-0 bg-white">
         <div class="p-4 pb-3 space-y-3 border-b border-slate-200">
           <div class="flex items-center justify-between">
@@ -481,7 +477,41 @@
         </div>
       </div>
     </section>
+      </main>
+      <footer class="workspace-footer">
+        <span>AppX Inbox</span>
+        <div id="beta-banner" class="hidden flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span id="beta-status"></span>
+          <button id="btn-beta-feedback" type="button">Send feedback</button>
+        </div>
+      </footer>
+    </div>
+  </div>
 
+  <div id="modal-workspace-preferences" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <form id="form-workspace-preferences" class="bg-white rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
+      <h2 class="font-semibold text-slate-900">Customize workspace</h2>
+      <label class="block text-sm text-slate-700">Workspace name
+        <input name="name" required maxlength="80" class="mt-1 block w-full rounded-lg border border-slate-300 p-2" />
+      </label>
+      <div class="grid grid-cols-2 gap-4">
+        <label class="block text-sm text-slate-700">Brand color
+          <input name="accent" type="color" class="mt-1 block h-10 w-full rounded-lg border border-slate-300 bg-white p-1" />
+        </label>
+        <label class="block text-sm text-slate-700">Start page
+          <select name="home" class="mt-1 block h-10 w-full rounded-lg border border-slate-300 bg-white px-2"><option value="chat">Inbox</option><option value="dashboard">Dashboard</option><option value="sheet">Excel Sheet</option></select>
+        </label>
+      </div>
+      <label class="block text-sm text-slate-700">Workspace logo
+        <input name="logo" type="file" accept="image/png,image/jpeg,image/webp" class="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-xs" />
+      </label>
+      <label class="flex items-center gap-2 text-sm text-slate-700"><input name="removeLogo" type="checkbox" /> Remove current logo</label>
+      <p id="workspace-preferences-error" class="text-sm text-rose-700" role="alert"></p>
+      <div class="flex justify-end gap-2">
+        <button type="button" data-close-modal="modal-workspace-preferences" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700">Close</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white">Save changes</button>
+      </div>
+    </form>
   </div>
 
   <div id="modal-beta-feedback" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
@@ -796,6 +826,7 @@
     }
 
     function signOutLocal() {
+      setWorkspaceMenu(false);
       document.getElementById("chat-attachment-preview").close();
       clearPdfSelection();
       clearVoiceDraft();
@@ -844,6 +875,19 @@
       document.getElementById("user-pill").textContent = state.user.team_role
         ? state.user.name + " · " + state.user.team_role : state.user.email;
       document.getElementById("app-shell").dataset.role = state.user.team_role || "admin";
+      const preferences = state.user.workspace_preferences || {};
+      const workspaceName = preferences.name || state.user.name || "AppX Inbox";
+      document.getElementById("workspace-name").textContent = workspaceName;
+      document.getElementById("app-shell").style.setProperty("--workspace-accent", preferences.accent || "#7469ff");
+      const logo = document.getElementById("workspace-logo");
+      if (preferences.logo) {
+        const image = new Image();
+        image.alt = "";
+        image.src = preferences.logo;
+        logo.replaceChildren(image);
+      } else {
+        logo.textContent = workspaceName === "AppX Inbox" ? "Ax" : Array.from(workspaceName).slice(0, 2).join("").toUpperCase();
+      }
       const beta = state.user.beta_ends_at;
       const coachingOnly = document.querySelectorAll("[data-coaching-only]");
       coachingOnly.forEach(el => {
@@ -876,7 +920,7 @@
         : !state.user.meta_configured ? "Connect WhatsApp to receive AI replies."
         : state.user.ai_enabled ? "Auto-reply is enabled. Paused and opted-out chats are skipped."
         : "Auto-reply is off. When enabled, relevant chat messages are processed by Gemini.";
-      document.getElementById("nav-ai-dot").className = state.user.ai_enabled && state.user.ai_configured ? "w-1.5 h-1.5 rounded-full bg-emerald-400" : "w-1.5 h-1.5 rounded-full bg-slate-400";
+      document.getElementById("nav-ai-dot").className = `ml-auto w-1.5 h-1.5 rounded-full ${state.user.ai_enabled && state.user.ai_configured ? "bg-emerald-400" : "bg-slate-400"}`;
 
       const dot = document.getElementById("meta-status-dot");
       const label = document.getElementById("meta-status-label");
@@ -1385,17 +1429,48 @@
       state.activeTab = tab;
       ["chat", "dashboard", "sheet", "ai"].forEach(t => document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab));
       document.querySelectorAll(".nav-tab").forEach(btn => {
-        btn.className = btn.dataset.tab === tab
-          ? "nav-tab px-3 py-1 rounded-md text-xs font-medium bg-white text-[#1e1736] transition flex items-center gap-1.5"
-          : "nav-tab px-3 py-1 rounded-md text-xs font-medium text-violet-100 hover:text-white transition flex items-center gap-1.5";
+        if (btn.dataset.tab === tab) btn.setAttribute("aria-current", "page");
+        else btn.removeAttribute("aria-current");
       });
-      document.querySelectorAll(".mob-tab").forEach(btn => {
-        btn.className = btn.dataset.tab === tab ? "mob-tab px-2.5 py-1 rounded bg-white text-[#1e1736] font-medium" : "mob-tab px-2.5 py-1 rounded text-violet-200";
-      });
+      document.getElementById("workspace-page").textContent = { chat: "Inbox", dashboard: "Dashboard", sheet: "Excel Sheet", ai: "AI Agent" }[tab];
+      document.getElementById("workspace-content").scrollTop = 0;
       if (tab === "dashboard") renderDashboard();
       if (tab === "sheet") renderSheet();
       if (tab === "chat") renderChatList();
-      if (tab === "ai") loadAiAndKits();
+      if (tab === "ai") loadAiAndKits().catch(error => showToast(error.message));
+    }
+
+    function setWorkspaceMenu(open) {
+      const shell = document.getElementById("app-shell");
+      const button = document.getElementById("btn-workspace-menu");
+      const wasOpen = shell.dataset.menuOpen === "true";
+      shell.dataset.menuOpen = String(open);
+      document.getElementById("workspace-stage").inert = open;
+      button.setAttribute("aria-expanded", String(open));
+      button.setAttribute("aria-label", open ? "Close workspace menu" : "Open workspace menu");
+      if (open) document.querySelector("#main-nav [aria-current='page']")?.focus();
+      else if (wasOpen) button.focus();
+    }
+
+    async function prepareWorkspaceLogo(file) {
+      if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+        throw new Error("Choose a PNG, JPG or WebP image up to 5 MB.");
+      }
+      const url = URL.createObjectURL(file);
+      try {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        const maxSide = 120;
+        const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL("image/webp", 0.76);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
     }
 
     function parseCsvText(text) {
@@ -1830,6 +1905,7 @@
           try { localStorage.setItem("appx_signed_in", state.token); } catch (ex) {}
           if (await acceptTeamInvite()) return;
           await refreshData();
+          switchTab(state.user.workspace_preferences?.home || "chat");
           if (state.leads.length) await openChatThread(state.leads[0].id);
           loadMetaTemplates(true);
           if (!state.user.team_role && !state.user.meta_configured) openModal("modal-meta-setup");
@@ -1838,9 +1914,7 @@
 
       
       
-      for (const id of ["btn-tpl-studio", "btn-mobile-tpl"]) {
-        document.getElementById(id).addEventListener("click", () => { openModal("modal-tpl-studio"); loadMetaTemplates(false); });
-      }
+      document.getElementById("btn-tpl-studio").addEventListener("click", () => { openModal("modal-tpl-studio"); loadMetaTemplates(false); });
       document.getElementById("btn-refresh-tpl-list").addEventListener("click", () => loadMetaTemplates(false));
       document.getElementById("btn-load-coaching-template").addEventListener("click", e => {
         const form = e.currentTarget.form;
@@ -1919,12 +1993,59 @@ Regards,
       });
       document.querySelectorAll("[data-copy]").forEach(btn => btn.addEventListener("click", () => { const inp = document.getElementById(btn.dataset.copy); inp.select(); try { navigator.clipboard.writeText(inp.value); } catch (e) { document.execCommand("copy"); } showToast("Copied!"); }));
 
-      document.getElementById("main-nav").addEventListener("click", e => { const b = e.target.closest(".nav-tab"); if (b) switchTab(b.dataset.tab); });
-      document.getElementById("mobile-nav").addEventListener("click", e => { const b = e.target.closest(".mob-tab"); if (b) switchTab(b.dataset.tab); });
+      document.getElementById("main-nav").addEventListener("click", e => {
+        const button = e.target.closest(".nav-tab");
+        if (button) switchTab(button.dataset.tab);
+      });
+      document.getElementById("workspace-sidebar").addEventListener("click", e => {
+        if (e.target.closest(".workspace-link")) setWorkspaceMenu(false);
+      }, true);
+      document.getElementById("btn-workspace-menu").addEventListener("click", () => setWorkspaceMenu(true));
+      document.getElementById("sidebar-scrim").addEventListener("click", () => setWorkspaceMenu(false));
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape") setWorkspaceMenu(false);
+      });
+      matchMedia("(min-width: 1024px)").addEventListener("change", () => setWorkspaceMenu(false));
+      const preferencesForm = document.getElementById("form-workspace-preferences");
+      const preferencesError = document.getElementById("workspace-preferences-error");
+      document.getElementById("btn-workspace-preferences").addEventListener("click", () => {
+        const preferences = state.user.workspace_preferences || {};
+        preferencesForm.reset();
+        preferencesForm.elements.name.value = preferences.name || state.user.name.slice(0, 80);
+        preferencesForm.elements.accent.value = preferences.accent || "#7469ff";
+        preferencesForm.elements.home.value = preferences.home || "chat";
+        preferencesError.textContent = "";
+        openModal("modal-workspace-preferences");
+      });
+      preferencesForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const fields = preferencesForm.elements;
+        const button = preferencesForm.querySelector('button[type="submit"]');
+        preferencesError.textContent = "";
+        button.disabled = true;
+        try {
+          const file = fields.logo.files[0];
+          const logo = file ? await prepareWorkspaceLogo(file) : fields.removeLogo.checked ? "" : state.user.workspace_preferences?.logo || "";
+          const { user } = await apiFetch("/api/auth?action=workspace_preferences", {
+            method: "POST",
+            body: JSON.stringify({ name: fields.name.value, accent: fields.accent.value, home: fields.home.value, logo }),
+          });
+          aiSettingsRevision++;
+          state.user = user;
+          syncUserHeader();
+          closeModal("modal-workspace-preferences");
+          showToast("Workspace settings saved.");
+        } catch (error) {
+          preferencesError.textContent = error.message;
+        } finally {
+          button.disabled = false;
+        }
+      });
       document.getElementById("btn-go-sheet").addEventListener("click", () => switchTab("sheet"));
       document.getElementById("btn-meta-setup").addEventListener("click", () => openModal("modal-meta-setup"));
+      document.getElementById("btn-menu-meta").addEventListener("click", () => openModal("modal-meta-setup"));
       document.getElementById("btn-banner-setup").addEventListener("click", () => openModal("modal-meta-setup"));
-      for (const id of ["btn-bulk-open", "btn-mobile-bulk", "btn-dash-bulk", "btn-sheet-bulk"]) {
+      for (const id of ["btn-bulk-open", "btn-dash-bulk", "btn-sheet-bulk"]) {
         document.getElementById(id).addEventListener("click", () => openModal("modal-bulk-import"));
       }
       document.getElementById("btn-dash-add-lead").addEventListener("click", () => openModal("modal-add-lead"));
@@ -2369,6 +2490,7 @@ Regards,
       if (await acceptTeamInvite()) return;
       try {
         await refreshData();
+        switchTab(state.user.workspace_preferences?.home || "chat");
         if (location.hash === "#access-revoked") {
           history.replaceState(null, "", location.pathname + location.search);
           showToast("Your team access ended. You are in your own workspace.");

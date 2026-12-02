@@ -23,6 +23,8 @@ No MCP is required. You only need **2 free connections**:
 
 For the free beta, apply `free_beta_schema.sql` after the base schema and before deploying. The database assigns new workspaces 15 days. Existing workspaces keep their current access. After expiry, outbound sends and automation stop. Owners can still view and export workspace data and submit feedback. Product operators can review tester submissions in the Supabase `beta_feedback` table.
 
+Apply `workspace_preferences_schema.sql` before deploying the customizable workspace. Workspace owners can set the workspace name, logo, brand color and start page under **Customize workspace** in the sidebar.
+
 ## Step 2: Deploy to Vercel (2 Minutes, One-Time)
 1. Upload this folder (`appx_inbox_vercel`) to a new GitHub repository.
 2. Go to **https://vercel.com** → **Add New → Project** → Import your GitHub repo.
