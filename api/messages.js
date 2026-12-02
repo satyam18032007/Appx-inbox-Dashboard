@@ -1,15 +1,19 @@
 const { randomUUID } = require("node:crypto");
 const { Readable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
-const { getSupabase, requireUser, normalizePhone, downloadMetaMediaBase64, fetchMetaMedia, uploadWhatsAppVoice, uploadWhatsAppPdf, uploadWhatsAppPdfBytes, CHAT_PDF_MAX_BYTES, ASSET_BUCKET, ensurePrivateAssetStorage, sendMetaWhatsApp, getApprovedWhatsAppTemplate, formatSentTemplate, resolveTemplateHeader, takeWhatsAppThread, COACHING_TEST_MARKER, getGeminiApiKey } = require("./_lib");
+const { getSupabase, requireUser, normalizePhone, downloadMetaMediaBase64, fetchMetaMedia, uploadWhatsAppVoice, uploadWhatsAppPdf, uploadWhatsAppPdfBytes, validateWhatsAppPdf, CHAT_PDF_MAX_BYTES, ASSET_BUCKET, ensurePrivateAssetStorage, sendMetaWhatsApp, getApprovedWhatsAppTemplate, formatSentTemplate, resolveTemplateHeader, takeWhatsAppThread, COACHING_TEST_MARKER, getGeminiApiKey } = require("./_lib");
 
 const imageExtensions = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
-async function uploadStagedPdf(user, bucket, path, filename) {
+async function readStagedPdf(bucket, path) {
   const { data: file, error } = await bucket.download(path);
   if (error || !file) throw new Error("PDF upload is missing. Select the file and try again.");
   if (file.size > CHAT_PDF_MAX_BYTES) throw new Error("Choose a PDF up to 20 MB.");
-  return uploadWhatsAppPdfBytes(user, Buffer.from(await file.arrayBuffer()), filename);
+  return Buffer.from(await file.arrayBuffer());
+}
+
+async function uploadStagedPdf(user, bucket, path, filename) {
+  return uploadWhatsAppPdfBytes(user, await readStagedPdf(bucket, path), filename);
 }
 
 module.exports = async (req, res) => {
@@ -94,10 +98,11 @@ module.exports = async (req, res) => {
       const leadId = Number(lead_id);
       if (!Number.isSafeInteger(leadId) || leadId < 1) return res.status(400).json({ error: "lead_id required." });
       const preparingPdf = req.query.action === "pdf_upload";
+      const pdfLink = mode === "document_link";
       const pdfPrefix = `${user.id}/chat-pdfs/${leadId}/`;
       if (pdf_path !== undefined && (typeof pdf_path !== "string" || !pdf_path.startsWith(pdfPrefix) ||
           !/^[a-f0-9-]{36}\.pdf$/.test(pdf_path.slice(pdfPrefix.length)) ||
-          pdf_base64 !== undefined || !["document", "template"].includes(mode))) {
+          pdf_base64 !== undefined || !["document", "document_link", "template"].includes(mode))) {
         return res.status(400).json({ error: "Invalid chat PDF upload." });
       }
       if (pdf_path) {
@@ -109,7 +114,7 @@ module.exports = async (req, res) => {
         }
       }
 
-      if (!["reply", "template", "voice", "document", "take_control"].includes(mode)) {
+      if (!["reply", "template", "voice", "document", "document_link", "take_control"].includes(mode)) {
         return res.status(400).json({ error: "Invalid messaging action." });
       }
       if (mode === "take_control" && user.team_role) {
@@ -143,12 +148,12 @@ module.exports = async (req, res) => {
 
       const lastIncoming = Date.parse(lead.last_incoming_at);
       const now = Date.now();
-      if (["reply", "voice", "document"].includes(mode) && !(lastIncoming <= now && now - lastIncoming < 86400000)) {
+      if (["reply", "voice", "document", "document_link"].includes(mode) && !(lastIncoming <= now && now - lastIncoming < 86400000)) {
         return res.status(400).json({ error: "Reply window closed. Choose an approved template to start the conversation.", code: "reply_window_closed" });
       }
 
       if (preparingPdf) {
-        if (!["document", "template"].includes(mode) || !Number.isSafeInteger(pdf_size) ||
+        if (!["document", "document_link", "template"].includes(mode) || !Number.isSafeInteger(pdf_size) ||
             pdf_size < 1 || pdf_size > CHAT_PDF_MAX_BYTES) {
           return res.status(400).json({ error: "Choose a PDF up to 20 MB." });
         }
@@ -204,6 +209,20 @@ module.exports = async (req, res) => {
       let templateHeader = null;
       let storedBody = mode === "voice" ? "[Voice Note sent]" : cleanText;
       if (mode === "document") storedBody = `[PDF] ${documentFilename}`;
+      if (pdfLink) {
+        if (!pdf_path) return res.status(400).json({ error: "Select a PDF to share as a link." });
+        const bucket = sb.storage.from(ASSET_BUCKET);
+        const filename = validateWhatsAppPdf(await readStagedPdf(bucket, pdf_path), pdf_filename);
+        const sharedPath = `${user.id}/shared-pdfs/${randomUUID()}.pdf`;
+        const { error: moveError } = await bucket.move(pdf_path, sharedPath);
+        if (moveError) throw new Error("Could not prepare the PDF download. Try again.");
+        cleanupPdf = () => bucket.remove([sharedPath]);
+        const { data, error } = await bucket.createSignedUrl(sharedPath, 48 * 60 * 60, { download: filename });
+        if (error || !data?.signedUrl) throw new Error("Could not create the PDF download link. Try again.");
+        storedBody = `Download ${filename} (link valid for 48 hours):\n${data.signedUrl}`;
+        // The link must stay usable if Meta accepts the message before the response is interrupted.
+        cleanupPdf = null;
+      }
       if (approvedTemplate) {
         try {
           storedBody = formatSentTemplate(approvedTemplate, template_params);
@@ -228,8 +247,9 @@ module.exports = async (req, res) => {
       const waMsgId = await sendMetaWhatsApp({
         user,
         toPhone: lead.phone,
-        text: cleanText,
-        mode,
+        text: pdfLink ? storedBody : cleanText,
+        mode: pdfLink ? "reply" : mode,
+        previewUrl: !pdfLink,
         templateName: template_name,
         templateLang: template_lang,
         templateParams: template_params,
@@ -239,7 +259,7 @@ module.exports = async (req, res) => {
         documentMediaId,
         documentFilename,
       });
-      if (mode === "document" && !waMsgId) throw new Error("WhatsApp did not confirm the PDF submission.");
+      if ((mode === "document" || pdfLink) && !waMsgId) throw new Error("WhatsApp did not confirm the PDF submission.");
 
       const { data: msg, error: mErr } = await sb
         .from("messages")

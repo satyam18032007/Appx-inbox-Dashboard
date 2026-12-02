@@ -168,6 +168,7 @@ grant execute on function public.appx_allow_auth_request(text) to service_role;
 -- Preserve Meta audio IDs for authorized Inbox playback.
 alter table public.messages add column if not exists audio_media_id text;
 alter table public.messages add column if not exists attachment jsonb;
+alter table public.messages add column if not exists delivery_error jsonb;
 
 
 -- WhatsApp may deliver an incoming message more than once.

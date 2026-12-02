@@ -193,7 +193,24 @@ module.exports = async (req, res) => {
           for (const st of val.statuses || []) {
             if (st.id && st.status) {
               const label = st.status.charAt(0).toUpperCase() + st.status.slice(1);
-              await sb.from("messages").update({ delivery_status: label }).eq("wa_message_id", st.id).eq("user_id", userId);
+              const updates = { delivery_status: label };
+              if (st.status === "failed") {
+                const error = st.errors?.[0];
+                const diagnosticText = value => String(value || "").replace(/https?:\/\/[^\s]+/gi, "[link]").slice(0, 400);
+                if (error) updates.delivery_error = {
+                  code: Number.isSafeInteger(error.code) ? error.code : null,
+                  title: diagnosticText(error.title || error.message),
+                  detail: diagnosticText(error.error_data?.details || error.details),
+                };
+              } else if (["delivered", "read"].includes(st.status)) {
+                updates.delivery_error = null;
+              }
+              let update = sb.from("messages").update(updates).eq("wa_message_id", st.id).eq("user_id", userId);
+              if (st.status === "failed") update = update.not("delivery_status", "in", "(Delivered,Read)");
+              if (st.status === "sent") update = update.not("delivery_status", "in", "(Failed,Delivered,Read)");
+              if (st.status === "delivered") update = update.neq("delivery_status", "Read");
+              const { error } = await update;
+              if (error) throw error;
             }
           }
 

@@ -226,6 +226,7 @@
             <label for="chat-pdf" class="font-medium text-slate-700">Attach PDF (up to 20 MB)</label>
             <input id="chat-pdf" type="file" accept=".pdf,application/pdf" class="max-w-full text-xs" />
             <button type="button" id="chat-pdf-send" disabled class="rounded-lg border border-indigo-200 px-3 py-2 text-indigo-700 disabled:opacity-50">Send PDF</button>
+            <button type="button" id="chat-pdf-send-link" disabled title="Send a download link valid for 48 hours" class="rounded-lg border border-indigo-200 px-3 py-2 text-indigo-700 disabled:opacity-50">Send as link</button>
           </div>
           <form id="chat-send-form" class="flex items-center gap-2.5">
             <input id="chat-input" type="text" enterkeyhint="send" placeholder="Write a reply..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white" />
@@ -1236,10 +1237,12 @@
         ? messages.map(m => {
           const isOut = m.direction === "outgoing";
           const attachment = !isOut && ["image", "pdf"].includes(m.attachment?.kind) ? m.attachment : null;
+          const failure = isOut && m.delivery_status === "Failed" ? m.delivery_error : null;
+          const failureText = failure && [...new Set([failure.title, failure.detail].filter(Boolean))].join(" · ");
           return `
             <div class="flex ${isOut ? "justify-end" : "justify-start"}">
               <div class="max-w-[75%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${isOut ? "appx-bubble-out rounded-br-sm" : "bg-white border border-slate-200 text-slate-900 rounded-bl-sm"}">
-                <div class="whitespace-pre-wrap">${escapeHtml(String(m.body || "").replace(/\n\[AppX coaching (?:follow-up enabled|test ready|test used)\]$/, "").replace(/^\[Template: [^\]\n]+\]\n(?=\S)/, ""))}</div>
+                <div class="whitespace-pre-wrap break-words">${escapeHtml(String(m.body || "").replace(/\n\[AppX coaching (?:follow-up enabled|test ready|test used)\]$/, "").replace(/^\[Template: [^\]\n]+\]\n(?=\S)/, ""))}</div>
                 ${m.audio_media_id ? `<div class="mt-2"><button type="button" data-play-voice="${escapeHtml(m.id)}" class="rounded border px-2 py-1 text-xs">Play voice note</button></div>` : ""}
                 ${attachment ? `<div class="mt-2 space-y-2">
                   ${attachment.filename ? `<div class="break-all text-xs text-slate-600">${escapeHtml(attachment.filename)}</div>` : ""}
@@ -1251,6 +1254,9 @@
                 <div class="text-[10px] ${isOut ? "text-indigo-900/60 text-right" : "text-slate-400"} mt-1">
                   ${escapeHtml(fmtTime(m.created_at))} ${isOut ? `· ${escapeHtml(m.delivery_status || "Sent")}` : ""}
                 </div>
+                ${failure && (failure.code || failureText) ? `<div class="mt-1 break-words text-xs text-red-800">
+                  ${failure.code ? `Meta #${escapeHtml(failure.code)} ` : ""}${escapeHtml(failureText || "")}
+                </div>` : ""}
               </div>
             </div>
           `;
@@ -1567,6 +1573,7 @@
     function clearPdfSelection() {
       document.getElementById("chat-pdf").value = "";
       document.getElementById("chat-pdf-send").disabled = true;
+      document.getElementById("chat-pdf-send-link").disabled = true;
     }
 
     function isChatPdf(file) {
@@ -1599,6 +1606,8 @@
     function bindPdfComposer() {
       const input = document.getElementById("chat-pdf");
       const send = document.getElementById("chat-pdf-send");
+      const sendLink = document.getElementById("chat-pdf-send-link");
+      const setDisabled = disabled => { send.disabled = disabled; sendLink.disabled = disabled; };
       input.addEventListener("change", () => {
         const file = input.files[0];
         if (file && !isChatPdf(file)) {
@@ -1606,25 +1615,25 @@
           showToast("Choose a valid PDF up to 20 MB.");
           return;
         }
-        send.disabled = !file;
+        setDisabled(!file);
       });
-      send.addEventListener("click", async () => {
+      async function sendSelectedPdf(mode) {
         const file = input.files[0];
         const leadId = state.activeLeadId;
         if (!file || !leadId || state.composerMode !== "reply" || send.disabled) return;
         input.disabled = true;
-        send.disabled = true;
+        setDisabled(true);
         try {
-          const pdf = await stageChatPdf(file, leadId, "document");
+          const pdf = await stageChatPdf(file, leadId, mode);
           if (input.files[0] !== file || state.activeLeadId !== leadId || state.composerMode !== "reply") {
-            await discardChatPdf(pdf, leadId, "document");
+            await discardChatPdf(pdf, leadId, mode);
             return;
           }
           await apiFetch("/api/messages", { method: "POST", body: JSON.stringify({
-            lead_id: leadId, mode: "document", ...pdf,
+            lead_id: leadId, mode, ...pdf,
           }) });
           if (state.activeLeadId === leadId) clearPdfSelection();
-          showToast("PDF submitted to WhatsApp.");
+          showToast(mode === "document_link" ? "PDF link submitted to WhatsApp." : "PDF submitted to WhatsApp.");
           if (state.activeLeadId === leadId) await refreshChatMessages(leadId);
         } catch (error) {
           if (state.activeLeadId === leadId && error.code === 131070 && !state.user?.team_role) {
@@ -1633,9 +1642,11 @@
           showToast(error.message);
         } finally {
           input.disabled = false;
-          send.disabled = !input.files.length;
+          setDisabled(!input.files.length);
         }
-      });
+      }
+      send.addEventListener("click", () => sendSelectedPdf("document"));
+      sendLink.addEventListener("click", () => sendSelectedPdf("document_link"));
     }
 
     function bindChatAttachments() {

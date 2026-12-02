@@ -199,15 +199,19 @@ async function uploadWhatsAppPdf(user, base64, filename) {
 }
 
 async function uploadWhatsAppPdfBytes(user, pdf, filename) {
+  const safeName = validateWhatsAppPdf(pdf, filename);
+  const id = await uploadWhatsAppMedia(user, pdf, "application/pdf", safeName, "PDF");
+  return { id, filename: safeName };
+}
+
+function validateWhatsAppPdf(pdf, filename) {
   if (pdf.length > CHAT_PDF_MAX_BYTES) throw new Error("Choose a PDF up to 20 MB.");
   if (pdf.toString("ascii", 0, 5) !== "%PDF-" ||
       typeof filename !== "string" || !/\.pdf$/i.test(filename)) {
     throw new Error("Choose a valid PDF file.");
   }
   const basename = filename.slice(0, -4).replace(/[\x00-\x1f\x7f/\\]/g, "_").trim();
-  const safeName = (basename.slice(0, 120).trim() || "attachment") + ".pdf";
-  const id = await uploadWhatsAppMedia(user, pdf, "application/pdf", safeName, "PDF");
-  return { id, filename: safeName };
+  return (basename.slice(0, 120).trim() || "attachment") + ".pdf";
 }
 
 async function uploadWhatsAppMedia(user, data, mimeType, filename, label) {
@@ -242,6 +246,7 @@ async function sendMetaWhatsApp({
   audioMediaId = "",
   documentMediaId = "",
   documentFilename = "",
+  previewUrl = true,
 }) {
   if (!user.whatsapp_token || !user.phone_number_id) {
     throw new Error("Meta WhatsApp Cloud API not connected.");
@@ -288,7 +293,7 @@ async function sendMetaWhatsApp({
       recipient_type: "individual",
       to: toPhone,
       type: "text",
-      text: { preview_url: true, body: text },
+      text: { preview_url: previewUrl, body: text },
     };
   }
 
@@ -731,6 +736,7 @@ module.exports = {
   uploadWhatsAppVoice,
   uploadWhatsAppPdf,
   uploadWhatsAppPdfBytes,
+  validateWhatsAppPdf,
   CHAT_PDF_MAX_BYTES,
   sendMetaWhatsApp,
   describeWhatsAppTemplate,
