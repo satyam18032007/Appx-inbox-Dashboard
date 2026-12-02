@@ -51,8 +51,8 @@
 
         <form id="auth-form" class="space-y-3 text-sm">
           <div id="auth-name-wrap" class="hidden">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Full Name</label>
-            <input name="name" placeholder="Your Name" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <label class="block text-xs font-medium text-slate-600 mb-1">Business or Workspace Name</label>
+            <input name="name" placeholder="Your business name" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">Email</label>
@@ -60,7 +60,7 @@
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">Password</label>
-            <input name="password" type="password" required minlength="6" placeholder="Min 6 characters" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input name="password" type="password" required placeholder="Password" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
           <div id="auth-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></div>
           <button id="auth-submit-btn" type="submit" class="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium transition">Sign In</button>
@@ -113,6 +113,10 @@
       <div id="mobile-campaign-actions" class="lg:hidden flex flex-wrap items-center gap-2 border-t border-white/10 px-3 py-2">
         <button id="btn-mobile-bulk" type="button" class="min-h-9 rounded-md bg-white/15 px-3 py-1.5 text-xs font-semibold text-white">Bulk CSV</button>
         <button id="btn-mobile-tpl" type="button" class="min-h-9 rounded-md bg-white/10 px-3 py-1.5 text-xs font-medium text-white">Templates</button>
+      </div>
+      <div id="beta-banner" class="hidden flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-3 py-2 text-xs">
+        <span id="beta-status"></span>
+        <button id="btn-beta-feedback" type="button" class="rounded-md bg-white/10 px-3 py-1.5 text-white">Send beta feedback</button>
       </div>
       <div class="flex flex-wrap items-center gap-2 border-t border-white/10 px-3 py-2 text-xs">
         <label for="campaign-send-date">Campaign send date (IST)</label>
@@ -208,7 +212,7 @@
             <div class="flex items-center gap-2">
               <input id="template-name-input" form="chat-send-form" placeholder="Template name" class="flex-1 px-2 py-1 rounded border border-indigo-200 bg-white text-slate-700 text-[11px]" />
               <input id="template-lang-input" form="chat-send-form" placeholder="Lang (en)" value="en" class="w-20 px-2 py-1 rounded border border-indigo-200 bg-white text-slate-700 text-[11px]" />
-              <label class="col-span-2 flex items-center gap-2 text-xs text-slate-700">
+              <label data-coaching-only class="col-span-2 flex items-center gap-2 text-xs text-slate-700">
                 <input id="fresh-coaching-test" type="checkbox" class="rounded border-slate-300" />
                 Start fresh coaching test on YES (use your own test number)
               </label>
@@ -421,7 +425,7 @@
               <label class="block text-xs font-medium text-slate-700">AI Sales Script / Qualification Questions</label>
               <button type="button" id="btn-ai-suggest" class="px-2.5 py-1 rounded-md bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 text-[11px] font-semibold">✨ AI Suggest Script</button>
             </div>
-            <div class="flex flex-wrap gap-1.5" id="ai-preset-chips">
+            <div data-coaching-only class="flex flex-wrap gap-1.5" id="ai-preset-chips">
               <button type="button" data-preset="educator" class="preset-chip px-2 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-[11px]">Educator / Coaching</button>
               <button type="button" data-preset="upsc" class="preset-chip px-2 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-[11px]">UPSC / GPSC</button>
               <button type="button" data-preset="creator" class="preset-chip px-2 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-[11px]">Creator / Social Media</button>
@@ -446,7 +450,7 @@
         <div class="lg:col-span-6 bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
           <div class="border-b border-slate-100 pb-3">
             <h2 class="font-semibold text-slate-900 text-sm">2. Category Brochures, Vouchers &amp; Asset Kits</h2>
-            <p class="text-xs text-slate-500">When AI learns a lead's subject (e.g. Physics, UPSC, GPSC), it auto-sends that category's brochure/voucher and asks for their demo time.</p>
+            <p class="text-xs text-slate-500">Add a brochure, catalog or offer the AI can share when it matches what a customer is asking about.</p>
           </div>
 
           <form id="form-add-kit" class="space-y-2.5 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200">
@@ -480,11 +484,24 @@
 
   </div>
 
+  <div id="modal-beta-feedback" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <form id="form-beta-feedback" class="bg-white rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
+      <h2 class="font-semibold text-slate-900">Beta feedback</h2>
+      <label for="beta-feedback-message" class="block text-sm text-slate-700">What were you trying to do, and what happened?</label>
+      <textarea id="beta-feedback-message" required maxlength="2000" rows="5" class="w-full rounded-lg border border-slate-300 p-2 text-sm"></textarea>
+      <p class="text-xs text-slate-500">Keep customer details and credentials out of feedback.</p>
+      <div class="flex justify-end gap-2">
+        <button type="button" data-close-modal="modal-beta-feedback" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700">Close</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white">Send feedback</button>
+      </div>
+    </form>
+  </div>
+
   <!-- MODAL: Meta WhatsApp Cloud API Setup -->
   <div id="modal-meta-setup" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-xl space-y-5 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
-        <div><h3 class="font-semibold text-base text-slate-900">Connect Your WhatsApp Business (3 Easy Steps)</h3><p class="text-xs text-slate-500">Every user connects their own Meta WhatsApp Cloud API in 2 minutes.</p></div>
+        <div><h3 class="font-semibold text-base text-slate-900">Connect WhatsApp Business</h3><p class="text-xs text-slate-500">Use the WhatsApp Cloud API credentials from your own Meta business account.</p></div>
         <button data-close-modal="modal-meta-setup" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
       </div>
 
@@ -492,6 +509,7 @@
         <div class="font-semibold text-indigo-950">Step 1: Copy Your Personal Webhook URL &amp; Verify Token</div>
         <div class="flex items-center gap-2"><input id="setup-webhook-url" readonly class="flex-1 px-2.5 py-1.5 rounded bg-white border border-indigo-200 font-mono text-[11px]" /><button type="button" data-copy="setup-webhook-url" class="px-2.5 py-1.5 rounded bg-indigo-600 text-white font-medium">Copy URL</button></div>
         <div class="flex items-center gap-2"><input id="setup-verify-token" readonly class="flex-1 px-2.5 py-1.5 rounded bg-white border border-indigo-200 font-mono text-[11px]" /><button type="button" data-copy="setup-verify-token" class="px-2.5 py-1.5 rounded bg-indigo-600 text-white font-medium">Copy Token</button></div>
+        <p>In your Meta app, open WhatsApp configuration, enter this callback URL and verify token, and subscribe to the <code>messages</code> webhook field.</p>
       </div>
 
       <form id="form-meta-settings" class="space-y-3 text-xs">
@@ -537,7 +555,7 @@
             <input name="scheduled_at" type="datetime-local" class="block w-full rounded-lg border border-slate-300 bg-white p-2" />
             <span class="block text-slate-600">Leave blank to send now. Scheduled campaigns support up to 50 rows, up to 7 days ahead.</span>
           </label>
-          <label class="flex items-start gap-2">
+          <label data-coaching-only class="flex items-start gap-2">
             <input type="checkbox" name="coaching_follow_up" checked class="mt-0.5 rounded border-slate-300" />
             <span>On YES or Interested, send AppX features and ask what they teach. The AI agent can then send a matching brochure and flag demo requests.</span>
           </label>
@@ -826,6 +844,24 @@
       document.getElementById("user-pill").textContent = state.user.team_role
         ? state.user.name + " · " + state.user.team_role : state.user.email;
       document.getElementById("app-shell").dataset.role = state.user.team_role || "admin";
+      const beta = state.user.beta_ends_at;
+      const coachingOnly = document.querySelectorAll("[data-coaching-only]");
+      coachingOnly.forEach(el => {
+        el.classList.toggle("hidden", Boolean(beta));
+        for (const input of el.querySelectorAll("input")) input.disabled = Boolean(beta);
+      });
+      document.getElementById("beta-banner").classList.toggle("hidden", !beta);
+      document.getElementById("btn-beta-feedback").classList.toggle("hidden", Boolean(state.user.team_role));
+      document.getElementById("ai-prompt").placeholder = beta
+        ? "Describe your business, confirmed offers, common questions and when your team should take over."
+        : "Click a preset above or use AI Suggest Script.";
+      document.getElementById("ai-test-message").placeholder = beta ? "e.g. Can you send me your catalog?" : "e.g. AppX kaise kaam karta hai?";
+      if (beta) {
+        const date = new Date(beta);
+        document.getElementById("beta-status").textContent = state.user.beta_expired
+          ? "Free beta ended. Your data and feedback are still available."
+          : `Free beta · Ends ${date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} · No AppX charges`;
+      }
       document.getElementById("setup-webhook-url").value = `${window.location.origin}${state.user.webhook_path}`;
       document.getElementById("setup-verify-token").value = state.user.verify_token;
       document.getElementById("meta-pid-input").value = state.user.phone_number_id || "";
@@ -839,7 +875,7 @@
         ? "Gemini API key missing on this deployment."
         : !state.user.meta_configured ? "Connect WhatsApp to receive AI replies."
         : state.user.ai_enabled ? "Auto-reply is enabled. Paused and opted-out chats are skipped."
-        : "Auto-reply is off. Turn it on and save to enable WhatsApp replies.";
+        : "Auto-reply is off. When enabled, relevant chat messages are processed by Gemini.";
       document.getElementById("nav-ai-dot").className = state.user.ai_enabled && state.user.ai_configured ? "w-1.5 h-1.5 rounded-full bg-emerald-400" : "w-1.5 h-1.5 rounded-full bg-slate-400";
 
       const dot = document.getElementById("meta-status-dot");
@@ -1778,7 +1814,10 @@
         state.authMode = btn.dataset.authMode;
         document.querySelectorAll(".auth-mode-btn").forEach(b => b.className = b.dataset.authMode === state.authMode ? "auth-mode-btn py-1.5 rounded-md bg-white text-slate-900 shadow-sm" : "auth-mode-btn py-1.5 rounded-md text-slate-600");
         document.getElementById("auth-name-wrap").classList.toggle("hidden", state.authMode !== "register");
-        document.getElementById("auth-submit-btn").textContent = state.authMode === "register" ? "Create Private Account" : "Sign In";
+        document.getElementById("auth-submit-btn").textContent = state.authMode === "register" ? "Start 15-day free beta" : "Sign In";
+        const password = document.querySelector('#auth-screen input[name="password"]');
+        password.minLength = state.authMode === "register" ? 10 : 1;
+        password.placeholder = state.authMode === "register" ? "At least 10 characters" : "Password";
       });
 
       document.getElementById("auth-form").addEventListener("submit", async e => {
@@ -1861,6 +1900,23 @@ Regards,
       });
 
       document.getElementById("btn-sign-out").addEventListener("click", async () => { try { await apiFetch("/api/auth?action=logout", { method: "POST" }); } catch (e) {} signOutLocal(); });
+      document.getElementById("btn-beta-feedback").addEventListener("click", () => openModal("modal-beta-feedback"));
+      document.getElementById("form-beta-feedback").addEventListener("submit", async event => {
+        event.preventDefault();
+        const button = event.currentTarget.querySelector('button[type="submit"]');
+        const input = document.getElementById("beta-feedback-message");
+        button.disabled = true;
+        try {
+          await apiFetch("/api/auth?action=beta_feedback", { method: "POST", body: JSON.stringify({ message: input.value }) });
+          input.value = "";
+          closeModal("modal-beta-feedback");
+          showToast("Feedback saved. Thank you!");
+        } catch (error) {
+          showToast(error.message);
+        } finally {
+          button.disabled = false;
+        }
+      });
       document.querySelectorAll("[data-copy]").forEach(btn => btn.addEventListener("click", () => { const inp = document.getElementById(btn.dataset.copy); inp.select(); try { navigator.clipboard.writeText(inp.value); } catch (e) { document.execCommand("copy"); } showToast("Copied!"); }));
 
       document.getElementById("main-nav").addEventListener("click", e => { const b = e.target.closest(".nav-tab"); if (b) switchTab(b.dataset.tab); });
@@ -2205,7 +2261,8 @@ Regards,
         try {
           const draft = aiDraft;
           const script = document.getElementById("ai-prompt").value;
-          const res = await apiFetch("/api/ai?action=suggest", { method: "POST", body: JSON.stringify({ goal: script || "AppX branded app and social media marketing for Indian educators" }) });
+          const goal = script.trim() || (state.user.beta_ends_at ? "" : "AppX branded app and social media marketing for Indian educators");
+          const res = await apiFetch("/api/ai?action=suggest", { method: "POST", body: JSON.stringify({ goal }) });
           if (draft !== aiDraft || !state.user || document.getElementById("ai-prompt").value !== script) return;
           updateAiDraft(res.suggested_prompt);
           showToast("AI suggested a tailored script!");
@@ -2216,7 +2273,8 @@ Regards,
         const out = document.getElementById("ai-test-output");
         out.classList.remove("hidden"); out.textContent = "Testing Gemini with your saved script...";
         try {
-          const res = await apiFetch("/api/ai?action=test", { method: "POST", body: JSON.stringify({ message: "Haan ji interested hoon, main Physics padhata hoon aur 5000 YouTube subscribers hain" }) });
+          const message = document.getElementById("ai-test-message").value.trim();
+          const res = await apiFetch("/api/ai?action=test", { method: "POST", body: JSON.stringify(message ? { message } : {}) });
           out.innerHTML = `<div><strong>AI Reply:</strong> ${escapeHtml(res.result.reply || "No separate reply")}</div><div><strong>Detected Category:</strong> ${escapeHtml(res.result.detected_category || "None")} | <strong>Send Assets:</strong> ${res.result.send_assets ? "YES" : "Not yet"} | <strong>Demo Handoff:</strong> ${(res.result.demo_requested || res.result.demo_booked) ? "YES" : "No"}</div>`;
         } catch (err) { out.textContent = err.message; }
       });

@@ -1,5 +1,5 @@
 const crypto = require("node:crypto");
-const { getSupabase, normalizePhone, downloadMetaMediaBase64, sendMetaWhatsApp, sendOwnerAlert, getGeminiApiKey, runGeminiSalesAgent, ASSET_BUCKET, selectAssetKit, matchCoachingSubject, COACHING_TEST_MARKER, COACHING_TEST_USED, CAMPAIGN_FOLLOW_UP_MARKER, CAMPAIGN_FEATURES, CAMPAIGN_SUBJECT_QUESTION } = require("./_lib");
+const { getSupabase, isBetaExpired, normalizePhone, downloadMetaMediaBase64, sendMetaWhatsApp, sendOwnerAlert, getGeminiApiKey, runGeminiSalesAgent, ASSET_BUCKET, selectAssetKit, matchCoachingSubject, COACHING_TEST_MARKER, COACHING_TEST_USED, CAMPAIGN_FOLLOW_UP_MARKER, CAMPAIGN_FEATURES, CAMPAIGN_SUBJECT_QUESTION } = require("./_lib");
 
 function isAutomatedReply(text) {
   const messagingGreeting = /\bthank(?:s| you) for messaging\s+\p{L}/iu.test(text);
@@ -116,7 +116,7 @@ async function sendPendingIntro(sb, req, res, userId) {
       .gte("created_at", message.created_at).neq("id", messageId).limit(1),
   ]);
   if (historyError) throw historyError;
-  if (!user?.ai_enabled || !lead || lead.ai_paused || lead.ai_auto_intro_sent || lead.assets_sent ||
+  if (!user?.ai_enabled || user.beta_ends_at || !lead || lead.ai_paused || lead.ai_auto_intro_sent || lead.assets_sent ||
       ["Opted out", "Not interested"].includes(lead.reply_type) || later.length) return res.status(200).json({ sent: false });
   const { data: recent, error: recentError } = await sb.from("messages").select("direction,body")
     .eq("user_id", userId).eq("lead_id", lead.id).neq("id", messageId)
@@ -331,6 +331,8 @@ module.exports = async (req, res) => {
 
             processed++;
 
+            if (isBetaExpired(user)) continue;
+
             if (confirmOptOut) {
               const confirmation = "Okay, you've been unsubscribed. We won't send you any more WhatsApp messages. Thank you.";
               try {
@@ -349,14 +351,14 @@ module.exports = async (req, res) => {
               }
             }
 
-            if ((automated && (!existing || lead.assets_sent || lead.reply_type === "Not interested")) || optedOut || lead.reply_type === "Opted out" || (existing && lead === existing)) continue;
+            if ((automated && (user.beta_ends_at || !existing || lead.assets_sent || lead.reply_type === "Not interested")) || optedOut || lead.reply_type === "Opted out" || (existing && lead === existing)) continue;
 
             const answer = text.trim().toLowerCase().replace(/[.!]+$/, "");
             const buttonReply = ["button", "interactive"].includes(mtype);
             const interested = (buttonReply || mtype === "text") &&
               /^(yes|yes[, ]+interested|interested|i['’]?m interested|i am interested|haan|ha|हाँ|हां)$/.test(answer);
             const decline = buttonReply && msg.context?.id && answer === "no";
-            if (interested || decline) {
+            if (!user.beta_ends_at && (interested || decline)) {
               try {
                 const outgoing = sb.from("messages").select("body, wa_message_id")
                   .eq("user_id", user.id).eq("lead_id", lead.id).eq("direction", "outgoing");
@@ -505,7 +507,7 @@ module.exports = async (req, res) => {
                               assetWaId = await sendMetaWhatsApp({
                                 user,
                                 toPhone: fromPhone,
-                                text: kitText || `AppX ${matchedKit.category_name} Brochure`,
+                                text: kitText || (user.beta_ends_at ? matchedKit.category_name : `AppX ${matchedKit.category_name} Brochure`),
                                 mode: "media",
                                 mediaUrl: assetUrl,
                                 mediaType: matchedKit.asset_type || "document",
@@ -534,7 +536,7 @@ module.exports = async (req, res) => {
                           });
                           leadUpdates.last_message = assetBody;
                           leadUpdates.assets_sent = true;
-                          if (!automated && !["demo_requested", "demo_booked"].includes(lead.ai_stage)) leadUpdates.ai_stage = "awaiting_demo_time";
+                          if (!user.beta_ends_at && !automated && !["demo_requested", "demo_booked"].includes(lead.ai_stage)) leadUpdates.ai_stage = "awaiting_demo_time";
                         } catch (error) {
                           if (!assetWaId) {
                             const { error: releaseError } = await sb.from("leads").update({ assets_sent: false })

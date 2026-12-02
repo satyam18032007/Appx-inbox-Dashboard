@@ -30,6 +30,9 @@ module.exports = async (req, res) => {
       if (!Number.isInteger(ceiling) || ceiling < 0 || ceiling > 8) {
         return res.status(400).json({ error: "Set the optional question limit to 0 through 8." });
       }
+      if (user.beta_ends_at && Boolean(ai_enabled) && !String(ai_system_prompt || "").trim()) {
+        return res.status(400).json({ error: "Add your business details and reply instructions before enabling automatic replies." });
+      }
       const updates = {
         ai_enabled: Boolean(ai_enabled),
         ai_max_questions: ceiling,
@@ -65,7 +68,8 @@ module.exports = async (req, res) => {
 
     // 1-Click AI Suggest Script based on user's business goal
     if (req.method === "POST" && req.query.action === "suggest") {
-      const { goal = "AppX branded teaching app and social media marketing for educators" } = req.body || {};
+      const { goal = user.beta_ends_at ? "" : "AppX branded teaching app and social media marketing for educators" } = req.body || {};
+      if (typeof goal !== "string" || !goal.trim()) return res.status(400).json({ error: "Describe your business and what the assistant should help with first." });
       const apiKey = getGeminiApiKey();
       if (!apiKey) {
         return res.status(503).json({ error: "Gemini is not configured for this deployment." });
@@ -79,7 +83,7 @@ module.exports = async (req, res) => {
 
     // Live Dry-Run Test of AI Sales Agent without messaging any real customer
     if (req.method === "POST" && req.query.action === "test") {
-      const { message = "Haan interested hoon, main Physics padhata hoon" } = req.body || {};
+      const { message = user.beta_ends_at ? "Hi, can you tell me what you offer?" : "Haan interested hoon, main Physics padhata hoon" } = req.body || {};
       const apiKey = getGeminiApiKey();
       if (!apiKey) {
         return res.status(503).json({ error: "Gemini is not configured for this deployment." });
@@ -87,7 +91,7 @@ module.exports = async (req, res) => {
       const { data: kits = [] } = await sb.from("asset_kits").select("*").eq("user_id", user.id);
       const result = await runGeminiSalesAgent({
         user,
-        lead: { name: "Test Teacher", ai_questions_asked: 1, assets_sent: false },
+        lead: { name: user.beta_ends_at ? "Test Customer" : "Test Teacher", ai_questions_asked: 1, assets_sent: false },
         history: [{ direction: "incoming", body: String(message) }],
         assetKits: kits,
       });

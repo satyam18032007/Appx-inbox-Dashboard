@@ -14,6 +14,8 @@ module.exports = async (req, res) => {
     const finalPhoneId = String(phone_number_id).trim();
     const finalVerify = String(verify_token).trim() || user.verify_token;
     const finalVersion = String(graph_version).trim() || "v21.0";
+    const finalSecret = String(meta_app_secret).trim() || user.meta_app_secret || "";
+    const finalWaba = String(waba_id).trim() || user.waba_id || "";
 
     if (!/^v\d{1,3}\.\d{1,3}$/.test(finalVersion) || !/^\d{1,30}$/.test(finalPhoneId) ||
         (waba_id && !/^\d{1,30}$/.test(String(waba_id).trim()))) {
@@ -21,6 +23,9 @@ module.exports = async (req, res) => {
     }
     if (!finalToken || !finalPhoneId) {
       return res.status(400).json({ error: "Both Meta WhatsApp Access Token and Phone Number ID are required." });
+    }
+    if (user.beta_ends_at && (!finalSecret || !finalWaba)) {
+      return res.status(400).json({ error: "Enter the Meta App Secret and WABA ID so incoming messages and templates can work." });
     }
 
     // Verify live against Meta Graph API before saving so user gets instant feedback
@@ -31,9 +36,9 @@ module.exports = async (req, res) => {
       .from("users")
       .update({
         whatsapp_token: finalToken,
-        meta_app_secret: String(meta_app_secret).trim() || user.meta_app_secret || "",
+        meta_app_secret: finalSecret,
         phone_number_id: finalPhoneId,
-        waba_id: String(waba_id || user.waba_id || "").trim(),
+        waba_id: finalWaba,
         verify_token: finalVerify,
         graph_version: finalVersion,
         connected_phone: metaInfo.display_phone_number || finalPhoneId,
@@ -42,6 +47,9 @@ module.exports = async (req, res) => {
       .select("*")
       .single();
 
+    if (error?.code === "23505") {
+      return res.status(409).json({ error: "This WhatsApp number is already connected to another workspace. Use that workspace or a different number." });
+    }
     if (error) throw error;
 
     return res.status(200).json({

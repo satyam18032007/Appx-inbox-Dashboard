@@ -19,6 +19,17 @@ module.exports = async (req, res) => {
     if (!sameOrigin(req)) return res.status(403).json({ error: "Invalid request origin." });
     const action = req.query.action || (req.body && req.body.action) || "login";
 
+    if (action === "beta_feedback") {
+      const user = await requireUser(req, res, "beta_feedback");
+      if (!user) return;
+      if (!user.beta_ends_at) return res.status(403).json({ error: "Feedback is available to beta workspaces." });
+      const body = typeof req.body?.message === "string" ? req.body.message.trim() : "";
+      if (!body || body.length > 2000) return res.status(400).json({ error: "Enter feedback between 1 and 2,000 characters." });
+      const { error } = await sb.from("beta_feedback").insert({ user_id: user.id, body });
+      if (error) throw error;
+      return res.status(201).json({ saved: true });
+    }
+
     if (action === "logout") {
       const token = getAuthToken(req);
       if (token) {
@@ -46,8 +57,8 @@ module.exports = async (req, res) => {
     }
 
     if (action === "register") {
-      if (!cleanEmail || !cleanEmail.includes("@") || String(password).length < 6) {
-        return res.status(400).json({ error: "Valid email and password (minimum 6 characters) are required." });
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || typeof password !== "string" || password.length < 10) {
+        return res.status(400).json({ error: "A valid email and a password of at least 10 characters are required." });
       }
       const verifyToken = `appx_${crypto.randomBytes(6).toString("hex")}`;
       const { data: created, error: cErr } = await sb

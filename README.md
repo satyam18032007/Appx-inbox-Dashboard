@@ -21,6 +21,8 @@ No MCP is required. You only need **2 free connections**:
 
 **Updating an existing deployment?** Run the updated `supabase_schema.sql` in the linked Supabase project before redeploying.
 
+For the free beta, apply `free_beta_schema.sql` after the base schema and before deploying. The database assigns new workspaces 15 days. Existing workspaces keep their current access. After expiry, outbound sends and automation stop. Owners can still view and export workspace data and submit feedback. Product operators can review tester submissions in the Supabase `beta_feedback` table.
+
 ## Step 2: Deploy to Vercel (2 Minutes, One-Time)
 1. Upload this folder (`appx_inbox_vercel`) to a new GitHub repository.
 2. Go to **https://vercel.com** → **Add New → Project** → Import your GitHub repo.
@@ -37,7 +39,10 @@ Share your Vercel link with anyone! They just do this:
 2. The app automatically opens the **3-Step WhatsApp Setup** popup showing their **personal Webhook URL** (`https://your-app.vercel.app/webhook/<their-user-id>`) and **Verify Token**.
 3. In **https://developers.facebook.com** → Your App → **WhatsApp → Configuration → Webhook → Edit**:
    - Paste the **Webhook URL** and **Verify Token** → Click **Verify and Save** → Subscribe to **`messages`**.
-4. In Meta → **WhatsApp → API Setup**, copy **Access Token** + **Phone Number ID** → paste inside the app → click **Save & Verify Connection**.
+4. Copy the **Access Token**, **Phone Number ID**, and **WhatsApp Business Account ID** from Meta. Copy the **App Secret** from the Meta app's settings. Enter them in AppX and click **Save & Verify Connection**.
+5. Try a message to an authorized test recipient, then reply from that recipient's WhatsApp. Check that the reply and delivery status appear in Inbox.
+
+The beta does not require an AppX payment method. Meta can charge for messages according to the tester's WhatsApp setup and usage.
 
 Done! Now:
 - Incoming WhatsApp replies auto-appear in **Inbox** (auto-tagged `Interested`, `Free text`, `Not interested`, `Opted out`).

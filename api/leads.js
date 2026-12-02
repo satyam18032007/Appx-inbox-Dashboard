@@ -1,5 +1,5 @@
 const { timingSafeEqual } = require("node:crypto");
-const { getSupabase, requireUser, normalizePhone, sendMetaWhatsApp, getApprovedWhatsAppTemplate, formatSentTemplate, resolveTemplateHeader, CAMPAIGN_FOLLOW_UP_MARKER, getGeminiApiKey, getCampaignDateLeads } = require("./_lib");
+const { getSupabase, requireUser, isBetaExpired, BETA_EXPIRED_MESSAGE, normalizePhone, sendMetaWhatsApp, getApprovedWhatsAppTemplate, formatSentTemplate, resolveTemplateHeader, CAMPAIGN_FOLLOW_UP_MARKER, getGeminiApiKey, getCampaignDateLeads } = require("./_lib");
 
 const VALID_STATUSES = [
   "No Response",
@@ -401,10 +401,14 @@ async function runScheduledCampaign(sb, req, res) {
   try {
     const { data: user, error } = await sb.from("users").select("*").eq("id", job.user_id).single();
     if (error || !user) throw new Error("Campaign account could not be loaded.");
-    if (!user.whatsapp_token || !user.phone_number_id) throw new Error("WhatsApp is disconnected.");
-    const sink = { status(code) { this.code = code; return this; }, json(body) { return body; } };
-    result = await runBulkCampaign(sb, user, job.payload, sink);
-    if (sink.code === 200) status = result.failed ? "completed_with_errors" : "completed";
+    if (isBetaExpired(user)) {
+      result = { error: BETA_EXPIRED_MESSAGE };
+    } else {
+      if (!user.whatsapp_token || !user.phone_number_id) throw new Error("WhatsApp is disconnected.");
+      const sink = { status(code) { this.code = code; return this; }, json(body) { return body; } };
+      result = await runBulkCampaign(sb, user, job.payload, sink);
+      if (sink.code === 200) status = result.failed ? "completed_with_errors" : "completed";
+    }
   } catch (error) {
     console.error("Scheduled bulk campaign interrupted:", job.id, error.message);
     status = "needs_review";
