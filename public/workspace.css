@@ -56,7 +56,11 @@
 .workspace-footer { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; min-height: 36px; padding: 7px 22px; border-top: 1px solid #e2e8f0; background: #fff; color: #475569; font-size: 11px; }
 .workspace-footer > span { font-weight: 600; }
 .workspace-footer button { color: var(--appx-primary); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
-#btn-workspace-menu, #sidebar-scrim { display: none; }
+#sidebar-scrim { display: none; }
+#btn-workspace-menu { display: grid; place-items: center; flex: none; width: 36px; min-height: 36px; border: 1px solid #e2e8f0; border-radius: 8px; color: #334155; }
+#btn-workspace-menu:hover { border-color: #94a3b8; background: #f8fafc; }
+.workspace-menu-icon { position: relative; width: 17px; height: 14px; border: 1.5px solid currentColor; border-radius: 3px; }
+.workspace-menu-icon::before { position: absolute; inset: 0 auto 0 5px; content: ""; border-left: 1.5px solid currentColor; }
 :is(#app-shell, #ai-onboard-dialog, #auth-screen, [id^="modal-"]) :is(.bg-indigo-600, .bg-indigo-700, .bg-violet-600) { background-color: var(--appx-primary); color: white; }
 :is(#app-shell, #ai-onboard-dialog, #auth-screen, [id^="modal-"]) :is(.bg-indigo-600, .bg-indigo-700, .bg-violet-600):not(:disabled):hover { background-color: var(--appx-primary-hover); }
 :is(#app-shell, #ai-onboard-dialog, [id^="modal-"]) :is(.text-indigo-600, .text-indigo-700, .text-indigo-800) { color: var(--appx-primary); }
@@ -70,6 +74,8 @@
 
 @media (min-width: 1024px) {
   #app-shell { height: 100dvh; }
+  #app-shell[data-sidebar-collapsed="true"]:not(.hidden) { grid-template-columns: minmax(0, 1fr); }
+  #app-shell[data-sidebar-collapsed="true"] #workspace-sidebar { display: none; }
   #workspace-content { display: flex; flex-direction: column; overflow: auto; }
   #view-chat { min-height: 0; }
   #view-chat > aside:first-child { width: clamp(270px, 25vw, 365px); }
@@ -81,7 +87,6 @@
   #app-shell[data-menu-open="true"] #workspace-sidebar { display: flex; }
   #app-shell[data-menu-open="true"] #sidebar-scrim { display: block; position: fixed; inset: 0; z-index: 40; background: #0f172a80; }
   body:has(#app-shell[data-menu-open="true"]) { overflow: hidden; }
-  #btn-workspace-menu { display: grid; place-items: center; width: 36px; min-height: 36px; border: 1px solid #e2e8f0; border-radius: 8px; color: #334155; }
   .workspace-header { position: sticky; top: 0; z-index: 30; }
   .workspace-destination { scroll-margin-top: 125px; }
   .workspace-header-main, .workspace-filters, .workspace-footer { padding-left: 14px; padding-right: 14px; }

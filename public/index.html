@@ -125,7 +125,7 @@
       <header class="workspace-header">
         <div class="workspace-header-main">
           <div class="flex items-center gap-3 min-w-0">
-            <button id="btn-workspace-menu" type="button" aria-controls="workspace-sidebar" aria-expanded="false" aria-label="Open workspace menu">☰</button>
+            <button id="btn-workspace-menu" type="button" aria-controls="workspace-sidebar" aria-expanded="false" aria-label="Open sidebar"><span class="workspace-menu-icon" aria-hidden="true"></span></button>
             <span class="hidden sm:inline text-slate-500">Workspace</span><span class="hidden sm:inline text-slate-300" aria-hidden="true">/</span>
             <span id="workspace-page" class="truncate font-semibold text-slate-900">Inbox</span>
           </div>
@@ -1647,14 +1647,21 @@
       } else if (matchMedia("(max-width: 1023px)").matches) window.scrollTo(0, 0);
     }
 
+    const desktopWorkspace = matchMedia("(min-width: 1024px)");
+    const sidebarPreferenceKey = "appx-desktop-sidebar-collapsed";
+
     function setWorkspaceMenu(open) {
       const shell = document.getElementById("app-shell");
       const button = document.getElementById("btn-workspace-menu");
       const wasOpen = shell.dataset.menuOpen === "true";
+      open = open && !desktopWorkspace.matches;
       shell.dataset.menuOpen = String(open);
       document.getElementById("workspace-stage").inert = open;
-      button.setAttribute("aria-expanded", String(open));
-      button.setAttribute("aria-label", open ? "Close workspace menu" : "Open workspace menu");
+      const expanded = desktopWorkspace.matches ? shell.dataset.sidebarCollapsed !== "true" : open;
+      button.setAttribute("aria-expanded", String(expanded));
+      const label = expanded ? "Hide sidebar" : "Open sidebar";
+      button.setAttribute("aria-label", label);
+      button.title = label;
       if (open) {
         const selected = document.querySelector("#main-nav [aria-current='page']");
         const group = selected?.closest(".workspace-group");
@@ -2212,12 +2219,23 @@ Regards,
       document.getElementById("workspace-sidebar").addEventListener("click", e => {
         if (e.target.closest("button.workspace-link")) setWorkspaceMenu(false);
       }, true);
-      document.getElementById("btn-workspace-menu").addEventListener("click", () => setWorkspaceMenu(true));
+      const shell = document.getElementById("app-shell");
+      try { shell.dataset.sidebarCollapsed = String(localStorage.getItem(sidebarPreferenceKey) === "true"); } catch {}
+      setWorkspaceMenu(false);
+      document.getElementById("btn-workspace-menu").addEventListener("click", () => {
+        if (!desktopWorkspace.matches) {
+          setWorkspaceMenu(true);
+          return;
+        }
+        shell.dataset.sidebarCollapsed = String(shell.dataset.sidebarCollapsed !== "true");
+        try { localStorage.setItem(sidebarPreferenceKey, shell.dataset.sidebarCollapsed); } catch {}
+        setWorkspaceMenu(false);
+      });
       document.getElementById("sidebar-scrim").addEventListener("click", () => setWorkspaceMenu(false));
       document.addEventListener("keydown", event => {
         if (event.key === "Escape") setWorkspaceMenu(false);
       });
-      matchMedia("(min-width: 1024px)").addEventListener("change", () => setWorkspaceMenu(false));
+      desktopWorkspace.addEventListener("change", () => setWorkspaceMenu(false));
       const preferencesForm = document.getElementById("form-workspace-preferences");
       const preferencesError = document.getElementById("workspace-preferences-error");
       document.getElementById("btn-workspace-preferences").addEventListener("click", () => {
