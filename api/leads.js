@@ -21,7 +21,7 @@ module.exports = async (req, res) => {
     if (!user) return;
     const sb = getSupabase();
 
-    if (req.method === "GET") {
+    if (req.method === "GET" && req.query.action !== "scheduled") {
       res.setHeader("Cache-Control", "private, no-store");
       if (req.query.sent_date !== undefined) {
         const results = await getCampaignDateLeads(sb, user.id, req.query.sent_date);
@@ -48,6 +48,7 @@ module.exports = async (req, res) => {
     }
 
     if (req.query.action === "scheduled") {
+      if (user.team_role) return res.status(403).json({ error: "Only the workspace owner can manage scheduled campaigns." });
       if (req.method === "GET") {
         const { data, error } = await sb.from("scheduled_bulk_campaigns")
           .select("id,campaign_name,scheduled_at,status,result").eq("user_id", user.id)
