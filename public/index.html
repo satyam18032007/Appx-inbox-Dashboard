@@ -24,7 +24,7 @@
     .sheet-cell-input:focus { outline: none; border-color: #6366f1; background: #ffffff; box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.15); }
   </style>
   <style>
-    #app-shell:is([data-role="operator"], [data-role="viewer"]) :is([data-tab="ai"], #btn-tpl-studio, #btn-workspace-preferences, #btn-meta-setup, #btn-menu-meta, #setup-banner, #btn-bulk-open, #btn-sheet-bulk, #btn-dash-bulk, #btn-dash-export, #btn-sheet-export, [data-action="delete-lead"]),
+    #app-shell:is([data-role="operator"], [data-role="viewer"]) :is([data-owner-menu], #btn-workspace-preferences, #btn-meta-setup, #btn-menu-meta, #setup-banner, #btn-sheet-bulk, #btn-dash-bulk, #btn-dash-export, #btn-sheet-export, [data-action="delete-lead"]),
     #app-shell[data-role="viewer"] :is(#chat-composer, #btn-save-details, #btn-inbox-add, #btn-dash-add-lead) { display: none !important; }
   </style>
   <link rel="stylesheet" href="/workspace.css" />
@@ -86,14 +86,33 @@
         <button type="button" data-tab="chat" class="nav-tab workspace-link" aria-current="page"><span aria-hidden="true">▤</span>Inbox<span id="nav-unread-badge" class="menu-badge hidden">0</span></button>
         <button type="button" data-tab="dashboard" class="nav-tab workspace-link"><span aria-hidden="true">◫</span>Dashboard</button>
         <button type="button" data-tab="sheet" class="nav-tab workspace-link"><span aria-hidden="true">▦</span>Excel Sheet</button>
-        <button type="button" data-tab="ai" class="nav-tab workspace-link"><span aria-hidden="true">✦</span>AI Agent<span id="nav-ai-dot" class="ml-auto w-1.5 h-1.5 rounded-full bg-slate-400"></span></button>
-        <p class="owner-menu-label">Campaigns</p>
-        <button id="btn-tpl-studio" type="button" class="workspace-link"><span aria-hidden="true">▧</span>Templates</button>
-        <button id="btn-bulk-open" type="button" class="workspace-link"><span aria-hidden="true">↑</span>Bulk CSV</button>
-        <p>Manage</p>
-        <button id="btn-menu-meta" type="button" class="workspace-link"><span aria-hidden="true">◎</span>WhatsApp setup</button>
-        <button id="btn-team" type="button" class="workspace-link"><span aria-hidden="true">♧</span>Team</button>
-        <button id="btn-workspace-preferences" type="button" class="workspace-link"><span aria-hidden="true">⚙</span>Customize workspace</button>
+        <details class="workspace-group" data-owner-menu>
+          <summary class="workspace-link"><span aria-hidden="true">✦</span>AI Agent<span id="nav-ai-dot" class="ml-auto w-1.5 h-1.5 rounded-full bg-slate-400"></span></summary>
+          <div class="workspace-submenu">
+            <button type="button" data-tab="ai" class="nav-tab workspace-link">Overview</button>
+            <button type="button" data-tab="ai" data-destination="ai-business-setup" class="nav-tab workspace-link">Business setup</button>
+            <button type="button" data-tab="ai" data-destination="ai-reply-settings" class="nav-tab workspace-link">Auto-reply settings</button>
+            <button type="button" data-tab="ai" data-destination="ai-brochures" class="nav-tab workspace-link">Brochures &amp; offers</button>
+            <button type="button" data-tab="ai" data-destination="ai-test-message" class="nav-tab workspace-link">Test a reply</button>
+          </div>
+        </details>
+        <details class="workspace-group" data-owner-menu>
+          <summary class="workspace-link"><span aria-hidden="true">▧</span>Campaigns</summary>
+          <div class="workspace-submenu">
+            <button id="btn-tpl-studio" type="button" class="workspace-link">Templates</button>
+            <button id="btn-bulk-open" type="button" class="workspace-link">Bulk CSV</button>
+            <button id="btn-single-open" type="button" class="workspace-link">Send to one number</button>
+            <button id="btn-scheduled-open" type="button" class="workspace-link">Scheduled campaigns</button>
+          </div>
+        </details>
+        <details class="workspace-group">
+          <summary class="workspace-link"><span aria-hidden="true">⚙</span>Settings</summary>
+          <div class="workspace-submenu">
+            <button id="btn-menu-meta" type="button" class="workspace-link">WhatsApp setup</button>
+            <button id="btn-team" type="button" class="workspace-link">Team</button>
+            <button id="btn-workspace-preferences" type="button" class="workspace-link">Customize workspace</button>
+          </div>
+        </details>
       </nav>
       <div class="workspace-account">
         <span id="user-pill" class="block truncate text-xs text-slate-400"></span>
@@ -384,7 +403,7 @@
         <h1 class="text-xl sm:text-2xl font-bold text-slate-900">AI Agent</h1>
         <p class="text-sm text-slate-500">Set up how the assistant answers customers, shares brochures and brings your team in.</p>
       </div>
-      <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+      <div id="ai-business-setup" tabindex="-1" class="workspace-destination flex flex-wrap items-center justify-between gap-4 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
         <div>
           <h2 class="text-sm font-semibold text-indigo-950">Business information</h2>
           <p id="ai-business-status" class="text-xs text-indigo-800 mt-1">Answer a few questions to set up your AI assistant.</p>
@@ -397,7 +416,7 @@
         <form id="form-ai-settings" class="lg:col-span-6 bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4 text-sm">
           <div class="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
-              <h2 class="font-semibold text-slate-900">1. Gemini AI &amp; Demo Alert Settings</h2>
+              <h2 id="ai-reply-settings" tabindex="-1" class="workspace-destination font-semibold text-slate-900">Auto-reply and demo alerts</h2>
               <p class="text-xs text-slate-500">Gemini is managed by the project owner.</p>
             </div>
             <label class="inline-flex items-center gap-2 cursor-pointer">
@@ -441,7 +460,7 @@
           <p id="ai-readiness" class="text-xs text-slate-600" aria-live="polite"></p>
           <label class="block text-xs font-medium text-slate-700">
             Test customer message
-            <input id="ai-test-message" type="text" maxlength="2000" placeholder="e.g. AppX kaise kaam karta hai?" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+            <input id="ai-test-message" type="text" maxlength="2000" placeholder="e.g. AppX kaise kaam karta hai?" class="workspace-destination mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
           </label>
           <div class="flex gap-2">
             <button type="submit" class="flex-1 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs transition">Save AI Agent Settings</button>
@@ -453,7 +472,7 @@
         <!-- Category Asset Kits -->
         <div class="lg:col-span-6 bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
           <div class="border-b border-slate-100 pb-3">
-            <h2 class="font-semibold text-slate-900 text-sm">Brochures, catalogs and offers</h2>
+            <h2 id="ai-brochures" tabindex="-1" class="workspace-destination font-semibold text-slate-900 text-sm">Brochures, catalogs and offers</h2>
             <p class="text-xs text-slate-500">Add a brochure, catalog or offer the AI can share when it matches what a customer is asking about.</p>
           </div>
 
@@ -601,8 +620,8 @@
   <!-- MODAL: Bulk CSV Import + Template Variables -->
   <div id="modal-bulk-import" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
     <div class="bg-white rounded-xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 shadow-xl space-y-4">
-      <div class="flex items-center justify-between"><h3 class="font-semibold text-slate-900">Import Bulk Campaign CSV</h3><button data-close-modal="modal-bulk-import" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button></div>
-      <p class="text-xs text-slate-500">Upload CSV with columns <code>name, phone, business_name</code>.</p>
+      <div class="flex items-center justify-between"><h3 id="bulk-dialog-title" class="font-semibold text-slate-900">Import Bulk Campaign CSV</h3><button data-close-modal="modal-bulk-import" aria-label="Close campaigns" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button></div>
+      <p id="bulk-dialog-intro" class="text-xs text-slate-500">Upload CSV with columns <code>name, phone, business_name</code>.</p>
       <form id="form-bulk-import" class="space-y-3 text-xs">
         <div><label class="block font-medium text-slate-700 mb-1">Campaign Label</label><input name="campaign_name" value="appx (Marketing)" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /></div>
         <label class="block space-y-1">
@@ -1549,12 +1568,16 @@
         : `<tr><td colspan="10" class="py-8 text-center text-slate-400">No leads yet.</td></tr>`;
     }
 
-    function switchTab(tab) {
+    function switchTab(tab, destination = "") {
       state.activeTab = tab;
       ["chat", "dashboard", "sheet", "ai"].forEach(t => document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab));
       document.querySelectorAll(".nav-tab").forEach(btn => {
-        if (btn.dataset.tab === tab) btn.setAttribute("aria-current", "page");
-        else btn.removeAttribute("aria-current");
+        const selected = btn.dataset.tab === tab && (btn.dataset.destination || "") === destination;
+        if (selected) {
+          btn.setAttribute("aria-current", "page");
+          const group = btn.closest(".workspace-group");
+          if (group) group.open = true;
+        } else btn.removeAttribute("aria-current");
       });
       document.getElementById("workspace-page").textContent = { chat: "Inbox", dashboard: "Dashboard", sheet: "Excel Sheet", ai: "AI Agent" }[tab];
       document.getElementById("workspace-content").scrollTop = 0;
@@ -1562,6 +1585,11 @@
       if (tab === "sheet") renderSheet();
       if (tab === "chat") renderChatList();
       if (tab === "ai") loadAiAndKits().catch(error => showToast(error.message));
+      if (destination) {
+        const target = document.getElementById(destination);
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: "start" });
+      } else if (matchMedia("(max-width: 1023px)").matches) window.scrollTo(0, 0);
     }
 
     function setWorkspaceMenu(open) {
@@ -1572,7 +1600,11 @@
       document.getElementById("workspace-stage").inert = open;
       button.setAttribute("aria-expanded", String(open));
       button.setAttribute("aria-label", open ? "Close workspace menu" : "Open workspace menu");
-      if (open) document.querySelector("#main-nav [aria-current='page']")?.focus();
+      if (open) {
+        const selected = document.querySelector("#main-nav [aria-current='page']");
+        const group = selected?.closest(".workspace-group");
+        (group && !group.open ? group.querySelector("summary") : selected)?.focus();
+      }
       else if (wasOpen) button.focus();
     }
 
@@ -2120,10 +2152,10 @@ Regards,
 
       document.getElementById("main-nav").addEventListener("click", e => {
         const button = e.target.closest(".nav-tab");
-        if (button) switchTab(button.dataset.tab);
+        if (button) switchTab(button.dataset.tab, button.dataset.destination);
       });
       document.getElementById("workspace-sidebar").addEventListener("click", e => {
-        if (e.target.closest(".workspace-link")) setWorkspaceMenu(false);
+        if (e.target.closest("button.workspace-link")) setWorkspaceMenu(false);
       }, true);
       document.getElementById("btn-workspace-menu").addEventListener("click", () => setWorkspaceMenu(true));
       document.getElementById("sidebar-scrim").addEventListener("click", () => setWorkspaceMenu(false));
@@ -2170,9 +2202,6 @@ Regards,
       document.getElementById("btn-meta-setup").addEventListener("click", () => openModal("modal-meta-setup"));
       document.getElementById("btn-menu-meta").addEventListener("click", () => openModal("modal-meta-setup"));
       document.getElementById("btn-banner-setup").addEventListener("click", () => openModal("modal-meta-setup"));
-      for (const id of ["btn-bulk-open", "btn-dash-bulk", "btn-sheet-bulk"]) {
-        document.getElementById(id).addEventListener("click", () => openModal("modal-bulk-import"));
-      }
       document.getElementById("btn-dash-add-lead").addEventListener("click", () => openModal("modal-add-lead"));
       document.getElementById("btn-inbox-add").addEventListener("click", () => openModal("modal-add-lead"));
       document.getElementById("btn-toggle-details").addEventListener("click", () => document.getElementById("details-drawer").classList.toggle("hidden"));
@@ -2386,9 +2415,31 @@ Regards,
         bulkForm.elements.single_phone.disabled = !single;
         bulkForm.elements.single_phone.required = single;
         bulkForm.querySelector('button[type="submit"]').textContent = single ? "Send template" : "Import & Run";
+        document.getElementById("bulk-dialog-intro").classList.toggle("hidden", single);
+        document.getElementById("bulk-dialog-title").textContent = single ? "Send to one number" : "Import Bulk Campaign CSV";
       }
       bulkForm.elements.recipient_mode.addEventListener("change", updateBulkRecipientMode);
       updateBulkRecipientMode();
+      function openCampaignForm(mode) {
+        bulkForm.classList.remove("hidden");
+        bulkForm.elements.recipient_mode.value = mode;
+        updateBulkRecipientMode();
+        openModal("modal-bulk-import");
+        (mode === "single" ? bulkForm.elements.single_phone : bulkForm.elements.file).focus();
+      }
+      for (const id of ["btn-bulk-open", "btn-dash-bulk", "btn-sheet-bulk"]) {
+        document.getElementById(id).addEventListener("click", () => openCampaignForm("csv"));
+      }
+      document.getElementById("btn-single-open").addEventListener("click", () => openCampaignForm("single"));
+      document.getElementById("btn-scheduled-open").addEventListener("click", () => {
+        bulkForm.classList.add("hidden");
+        document.getElementById("bulk-dialog-intro").classList.add("hidden");
+        document.getElementById("bulk-dialog-title").textContent = "Scheduled campaigns";
+        openModal("modal-bulk-import");
+        if (scheduledList.open) loadScheduledCampaigns();
+        else scheduledList.open = true;
+        scheduledList.querySelector("summary").focus();
+      });
       bulkForm.addEventListener("submit", async e => {
         e.preventDefault();
         const submit = e.target.querySelector('button[type="submit"]');

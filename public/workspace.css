@@ -34,6 +34,15 @@
 .workspace-link > span:first-child { color: #bfc6df; font-size: 16px; line-height: 1; text-align: center; min-width: 19px; }
 .workspace-link:hover { background: #252d45; }
 .workspace-link[aria-current="page"] { color: white; font-weight: 600; background: #2b3350; box-shadow: inset 3px 0 var(--workspace-accent); }
+.workspace-group > summary { cursor: pointer; list-style: none; }
+.workspace-group > summary::-webkit-details-marker { display: none; }
+.workspace-group > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin-left: auto; margin-right: 3px; border-right: 1px solid #bfc6df; border-bottom: 1px solid #bfc6df; transform: rotate(-45deg); }
+.workspace-group[open] > summary::after { transform: translateY(-2px) rotate(45deg); }
+.workspace-group > summary #nav-ai-dot { margin-left: auto; }
+.workspace-group > summary:has(#nav-ai-dot)::after { margin-left: 2px; }
+.workspace-submenu { margin: 2px 0 5px 17px; padding-left: 8px; border-left: 1px solid #353d58; }
+.workspace-submenu .workspace-link { min-height: 35px; font-size: 12px; }
+.workspace-destination { scroll-margin-top: 12px; }
 .menu-badge { margin-left: auto; padding: 1px 6px; border-radius: 12px; background: #fda4af; color: #4c122a; font-size: 10px; font-weight: 700; }
 .workspace-account { padding: 12px; border-top: 1px solid #2b3148; }
 .workspace-account > span { margin: 0 10px 3px; }
@@ -47,7 +56,6 @@
 .workspace-footer { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; min-height: 36px; padding: 7px 22px; border-top: 1px solid #e2e8f0; background: #fff; color: #475569; font-size: 11px; }
 .workspace-footer > span { font-weight: 600; }
 .workspace-footer button { color: var(--appx-primary); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
-#app-shell:is([data-role="operator"], [data-role="viewer"]) .owner-menu-label { display: none; }
 #btn-workspace-menu, #sidebar-scrim { display: none; }
 :is(#app-shell, #ai-onboard-dialog, #auth-screen, [id^="modal-"]) :is(.bg-indigo-600, .bg-indigo-700, .bg-violet-600) { background-color: var(--appx-primary); color: white; }
 :is(#app-shell, #ai-onboard-dialog, #auth-screen, [id^="modal-"]) :is(.bg-indigo-600, .bg-indigo-700, .bg-violet-600):not(:disabled):hover { background-color: var(--appx-primary-hover); }
@@ -75,5 +83,6 @@
   body:has(#app-shell[data-menu-open="true"]) { overflow: hidden; }
   #btn-workspace-menu { display: grid; place-items: center; width: 36px; min-height: 36px; border: 1px solid #e2e8f0; border-radius: 8px; color: #334155; }
   .workspace-header { position: sticky; top: 0; z-index: 30; }
+  .workspace-destination { scroll-margin-top: 125px; }
   .workspace-header-main, .workspace-filters, .workspace-footer { padding-left: 14px; padding-right: 14px; }
 }
