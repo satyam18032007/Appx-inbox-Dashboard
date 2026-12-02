@@ -381,8 +381,15 @@
     <!-- VIEW 4: AI SALES QUALIFIER AGENT & CATEGORY ASSET KITS -->
     <section id="view-ai" class="hidden max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
       <div>
-        <h1 class="text-xl sm:text-2xl font-bold text-slate-900">AI Sales Qualifier &amp; Auto-Asset Agent</h1>
-        <p class="text-sm text-slate-500">The agent uses the conversation to decide whether to reply, ask a useful question, share a matching asset, or stay silent.</p>
+        <h1 class="text-xl sm:text-2xl font-bold text-slate-900">AI Agent</h1>
+        <p class="text-sm text-slate-500">Set up how the assistant answers customers, shares brochures and brings your team in.</p>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+        <div>
+          <h2 class="text-sm font-semibold text-indigo-950">Business information</h2>
+          <p id="ai-business-status" class="text-xs text-indigo-800 mt-1">Answer a few questions to set up your AI assistant.</p>
+        </div>
+        <button id="btn-ai-onboard" type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white">Start guided setup</button>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -416,7 +423,8 @@
             <input id="ai-fast2sms-key" name="fast2sms_api_key" type="password" placeholder="Optional Fast2SMS key for direct SMS to your mobile" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
           </div>
 
-          <div class="space-y-2">
+          <details id="legacy-ai-script" class="space-y-2">
+            <summary class="cursor-pointer text-xs font-medium text-slate-700">Advanced script settings</summary>
             <div class="flex flex-wrap items-center justify-between gap-2">
               <label class="block text-xs font-medium text-slate-700">AI Sales Script / Qualification Questions</label>
               <button type="button" id="btn-ai-suggest" class="px-2.5 py-1 rounded-md bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 text-[11px] font-semibold">✨ AI Suggest Script</button>
@@ -428,7 +436,7 @@
             </div>
             <textarea id="ai-prompt" name="ai_system_prompt" rows="4" placeholder="Click a preset above or ✨ AI Suggest Script..." class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs"></textarea>
             <p id="ai-script-status" class="text-xs text-slate-600" aria-live="polite"></p>
-          </div>
+          </details>
 
           <p id="ai-readiness" class="text-xs text-slate-600" aria-live="polite"></p>
           <label class="block text-xs font-medium text-slate-700">
@@ -445,14 +453,14 @@
         <!-- Category Asset Kits -->
         <div class="lg:col-span-6 bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
           <div class="border-b border-slate-100 pb-3">
-            <h2 class="font-semibold text-slate-900 text-sm">2. Category Brochures, Vouchers &amp; Asset Kits</h2>
+            <h2 class="font-semibold text-slate-900 text-sm">Brochures, catalogs and offers</h2>
             <p class="text-xs text-slate-500">Add a brochure, catalog or offer the AI can share when it matches what a customer is asking about.</p>
           </div>
 
           <form id="form-add-kit" class="space-y-2.5 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200">
             <div class="grid grid-cols-2 gap-2">
-              <input name="category_name" required placeholder="Category (e.g. Physics, UPSC, GPSC)" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
-              <input name="keywords" placeholder="Keywords (e.g. physics, jee, neet)" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
+            <input name="category_name" required placeholder="Brochure or offer name" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
+            <input name="keywords" placeholder="When to share (e.g. birthday cakes)" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
             </div>
             <div class="grid grid-cols-3 gap-2">
               <input name="asset_url" placeholder="Public PDF / Image / Brochure URL" class="col-span-2 px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
@@ -487,6 +495,37 @@
       </footer>
     </div>
   </div>
+
+  <dialog id="ai-onboard-dialog" aria-labelledby="ai-onboard-title" class="m-auto w-[94vw] max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl backdrop:bg-slate-950/60">
+    <form id="ai-onboard-form" class="space-y-4">
+      <div>
+        <p id="ai-onboard-progress" class="text-xs font-semibold text-indigo-700"></p>
+        <h2 id="ai-onboard-title" class="mt-2 text-xl font-semibold text-slate-900">Set up your assistant</h2>
+        <p id="ai-onboard-help" class="mt-1 text-sm text-slate-600"></p>
+      </div>
+      <textarea id="ai-onboard-answer" rows="4" aria-labelledby="ai-onboard-title" aria-describedby="ai-onboard-help" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></textarea>
+      <div id="ai-onboard-materials" class="hidden space-y-3">
+        <details class="rounded-lg border border-slate-200 p-3">
+          <summary class="cursor-pointer text-sm font-medium text-indigo-700">Add a brochure or offer now</summary>
+          <div class="mt-3 space-y-2 text-sm">
+            <label class="block">Brochure or offer name <input name="category_name" maxlength="80" class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5" /></label>
+            <label class="block">File <input name="asset_file" type="file" accept="image/jpeg,image/png,video/mp4,application/pdf,.jpg,.jpeg,.png,.mp4,.pdf" class="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-xs" /></label>
+            <label class="block">Public link <input name="asset_url" type="url" placeholder="https://" class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5" /></label>
+            <label class="block">Message to share with customers <textarea name="message_text" rows="2" maxlength="1024" class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1.5"></textarea></label>
+          </div>
+        </details>
+        <label class="flex items-center gap-2 text-sm text-slate-700">
+          <input id="ai-onboard-enable" type="checkbox" /> Turn on automatic replies when WhatsApp is connected
+        </label>
+      </div>
+      <p id="ai-onboard-error" role="alert" class="text-sm text-rose-700"></p>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="ai-onboard-later" type="button" class="mr-auto rounded-lg px-2 py-2 text-sm text-slate-600">Set up later</button>
+        <button id="ai-onboard-back" type="button" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">Back</button>
+        <button id="ai-onboard-next" type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">Continue</button>
+      </div>
+    </form>
+  </dialog>
 
   <div id="modal-workspace-preferences" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
     <form id="form-workspace-preferences" class="bg-white rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
@@ -827,11 +866,13 @@
 
     function signOutLocal() {
       setWorkspaceMenu(false);
+      document.getElementById("ai-onboard-dialog").close();
       document.getElementById("chat-attachment-preview").close();
       clearPdfSelection();
       clearVoiceDraft();
       clearVoicePlayback();
       state.token = null; state.user = null; state.leads = []; state.activeLeadId = null;
+      document.documentElement.style.removeProperty("--appx-primary");
       document.getElementById("fresh-coaching-test").checked = false;
       state.messagesByLead = {};
       document.getElementById("chat-messages").replaceChildren();
@@ -843,6 +884,73 @@
 
     let aiSettingsRevision = 0;
     let aiDraft = null;
+    let aiOnboarding = null;
+
+    const onboardingQuestions = [
+      ["business", "What does your business do?", "Describe who you help and where you operate.", "We run a bakery in Surat and deliver locally.", 700],
+      ["offerings", "What can customers buy or book?", "List your products or services. Include prices, current offers or key conditions you can confirm.", "Birthday cakes start at ₹850. Custom orders need two days’ notice.", 1800],
+      ["questions", "What do customers usually ask?", "Share common questions and their answers, such as delivery, opening hours or returns. You can skip this step.", "We deliver within Surat. Pickup is available Monday to Saturday.", 2400],
+      ["handoff", "When should your team take over?", "Describe what you need from the customer and which requests a person should handle. You can skip this step.", "Ask for the cake size and date. Hand custom quotes and complaints over to our team.", 1200],
+      ["materials", "When should the AI share a brochure or offer?", "Tell us which customer requests match each brochure or offer. You can add a file, link or message now, or do it later.", "Share the birthday cake catalog when someone asks for flavors or designs.", 1000],
+    ];
+
+    function renderAiOnboarding() {
+      const { step, answers } = aiOnboarding;
+      const [key, title, help, example, limit] = onboardingQuestions[step];
+      const last = step === onboardingQuestions.length - 1;
+      const input = document.getElementById("ai-onboard-answer");
+      document.getElementById("ai-onboard-progress").textContent = `Step ${step + 1} of ${onboardingQuestions.length}`;
+      document.getElementById("ai-onboard-title").textContent = title;
+      document.getElementById("ai-onboard-help").textContent = help;
+      document.getElementById("ai-onboard-back").disabled = step === 0;
+      document.getElementById("ai-onboard-materials").classList.toggle("hidden", !last);
+      document.getElementById("ai-onboard-next").textContent = last ? "Save AI setup" : "Continue";
+      document.getElementById("ai-onboard-error").textContent = "";
+      input.required = step < 2;
+      input.maxLength = limit;
+      input.placeholder = example;
+      input.value = answers[key] || "";
+      if (document.getElementById("ai-onboard-dialog").open) input.focus();
+    }
+
+    function openAiOnboarding(firstRun = false) {
+      const form = document.getElementById("ai-onboard-form");
+      form.reset();
+      aiOnboarding = { step: 0, firstRun, answers: { ...(state.user.ai_business_profile || {}) }, savedKit: false };
+      document.getElementById("ai-onboard-enable").checked = firstRun || state.user.ai_enabled;
+      document.getElementById("ai-onboard-later").textContent = firstRun ? "Set up later" : "Close";
+      renderAiOnboarding();
+      document.getElementById("ai-onboard-dialog").showModal();
+      document.getElementById("ai-onboard-answer").focus();
+    }
+
+    function closeAiOnboarding() {
+      const { firstRun } = aiOnboarding;
+      document.getElementById("ai-onboard-dialog").close();
+      if (firstRun && !state.user.meta_configured) openModal("modal-meta-setup");
+    }
+
+    async function persistAssetKit(form, submit) {
+      const fields = new FormData(form);
+      const file = fields.get("asset_file");
+      const kit = Object.fromEntries(["category_name", "keywords", "asset_url", "asset_type", "message_text"]
+        .filter(key => fields.has(key)).map(key => [key, fields.get(key)]));
+      if (file?.name) {
+        if (kit.asset_url.trim()) throw new Error("Choose a file or clear the public link field.");
+        submit.textContent = "Uploading brochure...";
+        const { path, uploadUrl } = await apiFetch("/api/ai?action=asset_upload", {
+          method: "POST", body: JSON.stringify({ mime: file.type, size: file.size }),
+        });
+        const upload = new FormData();
+        upload.append("cacheControl", "3600");
+        upload.append("", file);
+        const uploaded = await fetch(uploadUrl, { method: "PUT", body: upload });
+        if (!uploaded.ok) throw new Error("Brochure upload failed. Please try again.");
+        kit.asset_path = path;
+      }
+      const id = form.dataset.editId;
+      return apiFetch(id ? `/api/ai?id=${encodeURIComponent(id)}` : "/api/ai", { method: id ? "PATCH" : "POST", body: JSON.stringify(kit) });
+    }
 
     function syncAiScript(user) {
       const key = "appx-ai-script-draft:" + user.id;
@@ -875,12 +983,26 @@
       document.getElementById("user-pill").textContent = state.user.team_role
         ? state.user.name + " · " + state.user.team_role : state.user.email;
       document.getElementById("app-shell").dataset.role = state.user.team_role || "admin";
+      const profile = state.user.ai_business_profile;
+      document.getElementById("legacy-ai-script").classList.toggle("hidden", Boolean(profile));
+      document.getElementById("btn-ai-onboard").textContent = profile ? "Edit business information" : "Start guided setup";
+      document.getElementById("ai-business-status").textContent = profile
+        ? "Business details are saved. Edit your answers when products, offers or policies change."
+        : "Answer a few questions to set up your AI assistant.";
       const preferences = state.user.workspace_preferences || {};
       const workspaceName = preferences.name || state.user.name || "AppX Inbox";
       const nameLabel = document.getElementById("workspace-name");
       nameLabel.textContent = workspaceName;
       nameLabel.title = workspaceName;
-      document.getElementById("app-shell").style.setProperty("--workspace-accent", preferences.accent || "#7469ff");
+      const accent = preferences.accent || "#7469ff";
+      document.getElementById("app-shell").style.setProperty("--workspace-accent", accent);
+      const channels = accent.slice(1).match(/../g).map(part => parseInt(part, 16));
+      const luminance = (rgb) => rgb.reduce((sum, channel, index) => {
+        const value = channel / 255;
+        return sum + [0.2126, 0.7152, 0.0722][index] * (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+      }, 0);
+      while (luminance(channels) > 0.179) channels.forEach((channel, index) => { channels[index] = Math.floor(channel * 0.9); });
+      document.documentElement.style.setProperty("--appx-primary", `rgb(${channels.join(" ")})`);
       const logo = document.getElementById("workspace-logo");
       if (preferences.logo) {
         const image = new Image();
@@ -1910,7 +2032,8 @@
           switchTab(state.user.workspace_preferences?.home || "chat");
           if (state.leads.length) await openChatThread(state.leads[0].id);
           loadMetaTemplates(true);
-          if (!state.user.team_role && !state.user.meta_configured) openModal("modal-meta-setup");
+          if (state.authMode === "register" && !state.user.team_role) openAiOnboarding(true);
+          else if (!state.user.team_role && !state.user.meta_configured) openModal("modal-meta-setup");
         } catch (err) { errEl.textContent = err.message; errEl.classList.remove("hidden"); }
       });
 
@@ -2394,11 +2517,11 @@ Regards,
       });
       document.getElementById("btn-ai-test-run").addEventListener("click", async () => {
         const out = document.getElementById("ai-test-output");
-        out.classList.remove("hidden"); out.textContent = "Testing Gemini with your saved script...";
+        out.classList.remove("hidden"); out.textContent = "Testing Gemini with your saved business setup...";
         try {
           const message = document.getElementById("ai-test-message").value.trim();
           const res = await apiFetch("/api/ai?action=test", { method: "POST", body: JSON.stringify(message ? { message } : {}) });
-          out.innerHTML = `<div><strong>AI Reply:</strong> ${escapeHtml(res.result.reply || "No separate reply")}</div><div><strong>Detected Category:</strong> ${escapeHtml(res.result.detected_category || "None")} | <strong>Send Assets:</strong> ${res.result.send_assets ? "YES" : "Not yet"} | <strong>Demo Handoff:</strong> ${(res.result.demo_requested || res.result.demo_booked) ? "YES" : "No"}</div>`;
+          out.innerHTML = `<div><strong>AI Reply:</strong> ${escapeHtml(res.result.reply || "No separate reply")}</div><div><strong>Brochure:</strong> ${escapeHtml(res.result.send_assets ? res.result.detected_category : "None")} · <strong>Team follow-up:</strong> ${(res.result.team_handoff || res.result.demo_requested || res.result.demo_booked) ? "Yes" : "No"}</div>`;
         } catch (err) { out.textContent = err.message; }
       });
 
@@ -2422,6 +2545,64 @@ Regards,
         finally { submit.disabled = false; }
       });
 
+      const onboardingDialog = document.getElementById("ai-onboard-dialog");
+      const onboardingForm = document.getElementById("ai-onboard-form");
+      const onboardingSubmit = document.getElementById("ai-onboard-next");
+      const onboardingLater = document.getElementById("ai-onboard-later");
+      const onboardingBack = document.getElementById("ai-onboard-back");
+      const onboardingInput = document.getElementById("ai-onboard-answer");
+      onboardingInput.addEventListener("input", () => {
+        aiOnboarding.answers[onboardingQuestions[aiOnboarding.step][0]] = onboardingInput.value;
+      });
+      document.getElementById("btn-ai-onboard").addEventListener("click", () => openAiOnboarding());
+      onboardingLater.addEventListener("click", closeAiOnboarding);
+      onboardingDialog.addEventListener("cancel", event => {
+        event.preventDefault();
+        if (!onboardingSubmit.disabled) closeAiOnboarding();
+      });
+      onboardingBack.addEventListener("click", () => { aiOnboarding.step--; renderAiOnboarding(); });
+      onboardingForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const errorBox = document.getElementById("ai-onboard-error");
+        if (onboardingSubmit.disabled) return;
+        const key = onboardingQuestions[aiOnboarding.step][0];
+        const answer = onboardingInput.value.trim();
+        if (onboardingInput.required && !answer) { errorBox.textContent = "Please enter an answer to continue."; return; }
+        aiOnboarding.answers[key] = answer;
+        if (aiOnboarding.step < onboardingQuestions.length - 1) {
+          aiOnboarding.step++;
+          renderAiOnboarding();
+          return;
+        }
+        onboardingSubmit.disabled = onboardingLater.disabled = onboardingBack.disabled = true;
+        errorBox.textContent = "";
+        try {
+          const fields = onboardingForm.elements;
+          const hasAsset = fields.asset_file.files.length || fields.asset_url.value.trim() || fields.message_text.value.trim();
+          if (!aiOnboarding.savedKit && hasAsset) {
+            if (!fields.category_name.value.trim()) throw new Error("Give this brochure or offer a name.");
+            const { kit } = await persistAssetKit(onboardingForm, onboardingSubmit);
+            aiOnboarding.savedKit = Boolean(kit?.id);
+          }
+          onboardingSubmit.textContent = "Preparing your assistant...";
+          const { user } = await apiFetch("/api/ai?action=onboard", {
+            method: "POST",
+            body: JSON.stringify({ answers: aiOnboarding.answers, enable: document.getElementById("ai-onboard-enable").checked }),
+          });
+          aiSettingsRevision++;
+          state.user = user;
+          syncUserHeader();
+          closeAiOnboarding();
+          switchTab("ai");
+          showToast("AI setup saved.");
+        } catch (error) {
+          errorBox.textContent = aiOnboarding.savedKit ? `${error.message} Your brochure was saved.` : error.message;
+        } finally {
+          onboardingSubmit.disabled = onboardingLater.disabled = onboardingBack.disabled = false;
+          onboardingSubmit.textContent = "Save AI setup";
+        }
+      });
+
       const kitForm = document.getElementById("form-add-kit");
       const kitCancel = document.getElementById("kit-edit-cancel");
       const kitEditNote = document.getElementById("kit-edit-note");
@@ -2443,27 +2624,10 @@ Regards,
         const form = e.currentTarget;
         const submit = form.querySelector('button[type="submit"]');
         if (submit.disabled) return;
-        const fields = new FormData(form);
-        const file = fields.get("asset_file");
-        fields.delete("asset_file");
-        const kit = Object.fromEntries(fields.entries());
         submit.disabled = true;
         try {
-          if (file?.name) {
-            if (kit.asset_url.trim()) throw new Error("Choose a file or clear the public URL field.");
-            submit.textContent = "Uploading brochure...";
-            const { path, uploadUrl } = await apiFetch("/api/ai?action=asset_upload", {
-              method: "POST", body: JSON.stringify({ mime: file.type, size: file.size }),
-            });
-            const upload = new FormData();
-            upload.append("cacheControl", "3600");
-            upload.append("", file);
-            const uploaded = await fetch(uploadUrl, { method: "PUT", body: upload });
-            if (!uploaded.ok) throw new Error("Brochure upload failed. Please try again.");
-            kit.asset_path = path;
-          }
           const id = form.dataset.editId;
-          await apiFetch(id ? `/api/ai?id=${encodeURIComponent(id)}` : "/api/ai", { method: id ? "PATCH" : "POST", body: JSON.stringify(kit) });
+          await persistAssetKit(form, submit);
           setKitEdit(null); await loadAiAndKits(); showToast(id ? "Kit updated!" : "Category asset kit added!");
         } catch (err) { showToast(err.message); }
         finally { submit.disabled = false; submit.textContent = form.dataset.editId ? "Save Kit Changes" : "+ Add Category Asset Kit"; }

@@ -23,12 +23,15 @@ function matchAutomatedBrochureCategory(kits, text) {
   return categories.size === 1 ? categories.values().next().value : "";
 }
 
-function classifyReply(text) {
+function classifyReply(text, guided = false) {
   const lower = String(text || "").toLowerCase();
   if (/^(?:please\s+)?(?:stop(?:\s+(?:sending (?:me )?messages|messaging me|contacting me))?|unsubscribe(?: me)?|opt[ -]out)[\s.!?]*$/i.test(lower.trim())) {
     return { reply_type: "Opted out", auto_status: "Not Interested" };
   }
-  if (["not interested", "nahi chahiye", "no thanks", "don't want"].some((k) => lower.includes(k))) {
+  const decline = guided
+    ? /^(?:no thanks|not interested|i(?:'m| am) not interested|nahi chahiye)[\s.!?]*$/i.test(lower.trim())
+    : ["not interested", "nahi chahiye", "no thanks", "don't want"].some(k => lower.includes(k));
+  if (decline) {
     return { reply_type: "Not interested", auto_status: "Not Interested" };
   }
   if (["demo", "book", "slot", "schedule", "call me"].some((k) => lower.includes(k))) {
@@ -154,6 +157,7 @@ module.exports = async (req, res) => {
     if (req.method === "POST") {
       const { data: user } = await sb.from("users").select("*").eq("id", userId).maybeSingle();
       if (!user) return res.status(404).json({ error: "User not found" });
+      const guided = Boolean(user.ai_business_profile);
 
       const secret = user.meta_app_secret;
       if (!secret) return res.status(503).json({ error: "Webhook signing secret is not configured." });
@@ -248,9 +252,10 @@ module.exports = async (req, res) => {
             if (duplicate) continue;
 
             const automated = mtype === "text" && isAutomatedReply(text);
+            const guidedDecline = guided && ["button", "interactive"].includes(mtype) && /^no[.!\s]*$/i.test(text.trim());
             const { reply_type, auto_status } = automated
               ? { reply_type: "No response", auto_status: "No Response" }
-              : classifyReply(text);
+              : guidedDecline ? { reply_type: "Not interested", auto_status: "Not Interested" } : classifyReply(text, guided);
             const senderName = contactsMap[msg.from] || contactsMap[fromPhone] || `+${fromPhone}`;
 
             const { data: existing, error: leadLookupError } = await sb
@@ -351,7 +356,7 @@ module.exports = async (req, res) => {
               }
             }
 
-            if ((automated && (user.beta_ends_at || !existing || lead.assets_sent || lead.reply_type === "Not interested")) || optedOut || lead.reply_type === "Opted out" || (existing && lead === existing)) continue;
+            if ((automated && (guided || user.beta_ends_at || !existing || lead.assets_sent || lead.reply_type === "Not interested")) || optedOut || lead.reply_type === "Opted out" || (existing && lead === existing)) continue;
 
             const answer = text.trim().toLowerCase().replace(/[.!]+$/, "");
             const buttonReply = ["button", "interactive"].includes(mtype);
@@ -410,7 +415,7 @@ module.exports = async (req, res) => {
 
                 if (historyError || kitsError) throw new Error("AI context lookup failed");
                 const audioMedia = audioId ? await downloadMetaMediaBase64(user, audioId) : null;
-                const directCategory = automated
+                const directCategory = guided ? "" : automated
                   ? matchAutomatedBrochureCategory(assetKits, text)
                   : mtype === "text" && lead.ai_stage === "awaiting_coaching_subject" && !lead.assets_sent
                     ? matchCoachingSubject(assetKits, text) : "";
@@ -460,9 +465,12 @@ module.exports = async (req, res) => {
                   const reschedule = /^reschedule[.!?]?$/i.test(text.trim());
                   if (!reply && (reschedule || aiOut.demo_requested)) {
                     reply = aiOut.reply_language === "roman_hindi"
-                      ? "Ji, demo ke liye apni preferred date aur time bata dijiye."
-                      : "What date and time would work best for your demo?";
+                      ? (guided ? "Ji, aapko kaunsi date aur time suit karega?" : "Ji, demo ke liye apni preferred date aur time bata dijiye.")
+                      : (guided ? "What date and time would work best for you?" : "What date and time would work best for your demo?");
                   }
+                  if (!reply && guided && aiOut.team_handoff) reply = aiOut.reply_language === "roman_hindi"
+                    ? "Is request mein hamari team aapki madad kar sakti hai. Main ise team ke liye flag kar raha hoon."
+                    : "I’ll flag this for our team so they can help.";
                   if (reply) {
                     if (automatedIntro) {
                       await sendAutomatedIntro(sb, user, lead, reply);
@@ -482,14 +490,18 @@ module.exports = async (req, res) => {
                   }
 
                   // 2. Send Category-Based Brochure / Voucher / Assets once qualified
-                  if (aiOut.send_assets && !lead.assets_sent && assetKits.length > 0) {
-                    const matchedKit = selectAssetKit(assetKits, aiOut.detected_category);
+                  if (aiOut.send_assets && (guided || !lead.assets_sent) && assetKits.length > 0) {
+                    const category = aiOut.detected_category.toLowerCase();
+                    const candidateKits = guided ? assetKits.filter(kit => kit.category_name.toLowerCase() === category) : assetKits;
+                    const matchedKit = selectAssetKit(candidateKits, aiOut.detected_category);
 
                     if (matchedKit) {
-                      const { data: claim, error: claimError } = await sb.from("leads").update({ assets_sent: true })
-                        .eq("user_id", userId).eq("id", lead.id).neq("reply_type", "Opted out")
-                        .or("assets_sent.is.null,assets_sent.eq.false").select("id").maybeSingle();
-                      if (claimError) throw claimError;
+                      const { data: claim, error: claimError } = guided
+                        ? await sb.from("ai_asset_deliveries").insert({ user_id: userId, lead_id: lead.id, category }).select("lead_id").single()
+                        : await sb.from("leads").update({ assets_sent: true })
+                          .eq("user_id", userId).eq("id", lead.id).neq("reply_type", "Opted out")
+                          .or("assets_sent.is.null,assets_sent.eq.false").select("id").maybeSingle();
+                      if (claimError && !(guided && claimError.code === "23505")) throw claimError;
                       if (claim) {
                         let assetWaId;
                         try {
@@ -507,7 +519,7 @@ module.exports = async (req, res) => {
                               assetWaId = await sendMetaWhatsApp({
                                 user,
                                 toPhone: fromPhone,
-                                text: kitText || (user.beta_ends_at ? matchedKit.category_name : `AppX ${matchedKit.category_name} Brochure`),
+                                text: kitText || (guided || user.beta_ends_at ? matchedKit.category_name : `AppX ${matchedKit.category_name} Brochure`),
                                 mode: "media",
                                 mediaUrl: assetUrl,
                                 mediaType: matchedKit.asset_type || "document",
@@ -536,17 +548,23 @@ module.exports = async (req, res) => {
                           });
                           leadUpdates.last_message = assetBody;
                           leadUpdates.assets_sent = true;
-                          if (!user.beta_ends_at && !automated && !["demo_requested", "demo_booked"].includes(lead.ai_stage)) leadUpdates.ai_stage = "awaiting_demo_time";
+                          if (!guided && !user.beta_ends_at && !automated && !["demo_requested", "demo_booked"].includes(lead.ai_stage)) leadUpdates.ai_stage = "awaiting_demo_time";
                         } catch (error) {
                           if (!assetWaId) {
-                            const { error: releaseError } = await sb.from("leads").update({ assets_sent: false })
-                              .eq("user_id", userId).eq("id", lead.id);
+                            const { error: releaseError } = guided
+                              ? await sb.from("ai_asset_deliveries").delete().eq("user_id", userId).eq("lead_id", lead.id).eq("category", category)
+                              : await sb.from("leads").update({ assets_sent: false }).eq("user_id", userId).eq("id", lead.id);
                             if (releaseError) console.error("Brochure claim release failed:", releaseError.code);
                           }
                           throw error;
                         }
                       }
                     }
+                  }
+
+                  if (guided && aiOut.team_handoff) {
+                    leadUpdates.ai_paused = true;
+                    leadUpdates.notes = [lead.notes, "AI requested a team reply. Review the latest customer message."].filter(Boolean).join(" | ");
                   }
 
                   // Notify the owner and keep proposed slots separate from confirmed bookings.

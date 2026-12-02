@@ -25,6 +25,8 @@ For the free beta, apply `free_beta_schema.sql` after the base schema and before
 
 Apply `workspace_preferences_schema.sql` before deploying the customizable workspace. Workspace owners can set the workspace name, logo, brand color and start page under **Customize workspace** in the sidebar.
 
+Apply `guided_ai_schema.sql` before deploying guided AI setup. New workspace owners answer guided questions during registration. Owners can edit the saved answers or add brochures and offers from **AI Agent**.
+
 ## Step 2: Deploy to Vercel (2 Minutes, One-Time)
 1. Upload this folder (`appx_inbox_vercel`) to a new GitHub repository.
 2. Go to **https://vercel.com** → **Add New → Project** → Import your GitHub repo.

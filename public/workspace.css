@@ -1,3 +1,10 @@
+:root {
+  --appx-primary: #5145cd;
+  --appx-primary-hover: color-mix(in srgb, var(--appx-primary), black 13%);
+  --appx-primary-tint: color-mix(in srgb, var(--appx-primary) 7%, white);
+  --appx-primary-border: color-mix(in srgb, var(--appx-primary) 24%, white);
+}
+
 #app-shell {
   --workspace-accent: #7469ff;
   flex: 1;
@@ -39,10 +46,19 @@
 .workspace-filters input, .workspace-filters button { min-height: 28px; padding: 2px 9px; background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; color: #334155; }
 .workspace-footer { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; min-height: 36px; padding: 7px 22px; border-top: 1px solid #e2e8f0; background: #fff; color: #475569; font-size: 11px; }
 .workspace-footer > span { font-weight: 600; }
-.workspace-footer button { color: #4338ca; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.workspace-footer button { color: var(--appx-primary); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 #app-shell:is([data-role="operator"], [data-role="viewer"]) .owner-menu-label { display: none; }
 #btn-workspace-menu, #sidebar-scrim { display: none; }
-#app-shell button:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
+:is(#app-shell, #ai-onboard-dialog, #auth-screen, [id^="modal-"]) :is(.bg-indigo-600, .bg-indigo-700, .bg-violet-600) { background-color: var(--appx-primary); color: white; }
+:is(#app-shell, #ai-onboard-dialog, #auth-screen, [id^="modal-"]) :is(.bg-indigo-600, .bg-indigo-700, .bg-violet-600):not(:disabled):hover { background-color: var(--appx-primary-hover); }
+:is(#app-shell, #ai-onboard-dialog, [id^="modal-"]) :is(.text-indigo-600, .text-indigo-700, .text-indigo-800) { color: var(--appx-primary); }
+:is(#app-shell, #ai-onboard-dialog, [id^="modal-"]) :is(.bg-indigo-50, .bg-violet-50) { background-color: var(--appx-primary-tint); }
+:is(#app-shell, #ai-onboard-dialog, [id^="modal-"]) :is(.border-indigo-200, .border-violet-200) { border-color: var(--appx-primary-border); }
+:is(#app-shell, #ai-onboard-dialog, [id^="modal-"]) :is(button, input, textarea, select, summary):focus-visible { outline: 2px solid var(--appx-primary); outline-offset: 2px; }
+#workspace-sidebar button:focus-visible { outline-color: white; }
+:is(#app-shell, #ai-onboard-dialog) input[type="checkbox"] { accent-color: var(--appx-primary); }
+#ai-onboard-dialog button:disabled { opacity: .5; cursor: default; }
+#ai-onboard-answer { min-height: 116px; resize: vertical; }
 
 @media (min-width: 1024px) {
   #app-shell { height: 100dvh; }
