@@ -64,15 +64,15 @@ function isBetaExpired(user, now = Date.now()) {
   return Boolean(user.beta_message_limit == null && user.beta_ends_at && Date.parse(user.beta_ends_at) <= now);
 }
 
-function checkWorkspaceAccess(req, res, user, scope) {
-  if (req.method !== "GET" && scope !== "beta_feedback" && isBetaExpired(user)) {
+function checkWorkspaceAccess(req, res, user, scope, {allowExpired = false} = {}) {
+  if (!allowExpired && req.method !== "GET" && scope !== "beta_feedback" && isBetaExpired(user)) {
     res.status(403).json({ error: BETA_EXPIRED_MESSAGE, code: "BETA_EXPIRED" });
     return null;
   }
   return user;
 }
 
-async function requireUser(req, res, scope) {
+async function requireUser(req, res, scope, options) {
   res.setHeader?.("Cache-Control", "no-store");
   if (req.method !== "GET" && !sameOrigin(req)) {
     res.status(403).json({ error: "Invalid request origin." });
@@ -104,7 +104,7 @@ async function requireUser(req, res, scope) {
     return null;
   }
   const workspace = scope && req.headers["x-appx-workspace"];
-  if (!workspace || workspace === user.id) return checkWorkspaceAccess(req, res, user, scope);
+  if (!workspace || workspace === user.id) return checkWorkspaceAccess(req, res, user, scope, options);
   if (typeof workspace !== "string" || !/^[0-9a-f-]{36}$/i.test(workspace)) {
     res.status(400).json({ error: "Invalid workspace." });
     return null;
@@ -130,6 +130,7 @@ async function requireUser(req, res, scope) {
 }
 
 function sanitizeUser(u) {
+  const { account, ...preferences } = u.workspace_preferences || {};
   const quota = u.beta_message_limit == null ? null : {
     limit: u.beta_message_limit, used: u.beta_messages_used, pending: u.beta_messages_pending,
   };
@@ -141,7 +142,7 @@ function sanitizeUser(u) {
       media_limits: require("../lib/outbound-media").mediaLimits(u),
       beta_expired: isBetaExpired(u),
       beta_message_quota: quota,
-      workspace_preferences: u.workspace_preferences || {},
+      workspace_preferences: preferences,
     };
   }
   return {
@@ -152,7 +153,7 @@ function sanitizeUser(u) {
     media_limits: require("../lib/outbound-media").mediaLimits(u),
     beta_expired: isBetaExpired(u),
     beta_message_quota: quota,
-    workspace_preferences: u.workspace_preferences || {},
+    workspace_preferences: preferences,
     phone_number_id: u.phone_number_id || "",
     waba_id: u.waba_id || "",
     verify_token: u.verify_token,

@@ -444,3 +444,22 @@
   .ai-preview { position:static; }
 }
 @media(max-width:530px) { .ai-provider-fields { grid-template-columns:minmax(0, 1fr); } }
+
+.account-nav { border-top:1px solid var(--workspace-border); margin-top:.75rem; padding-top:.5rem; }
+.account-page { width:100%; max-width:70rem; margin-inline:auto; padding:clamp(1rem,3vw,2rem); }
+.account-page header { margin-bottom:1.25rem; }
+.account-page h1 { font-size:clamp(1.55rem,3vw,2rem); font-weight:700; }
+.account-page h2 { font-size:1.08rem; font-weight:650; }
+.account-page p { color:var(--workspace-muted); }
+.account-columns { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; align-items:start; margin-bottom:1rem; }
+.account-card { min-width:0; display:grid; gap:.9rem; padding:1.2rem; background:var(--workspace-surface,#fff); border:1px solid var(--workspace-border); border-radius:1rem; }
+.account-card[hidden], .account-columns[hidden], .account-page [hidden] { display:none; }
+.account-card label { display:grid; gap:.3rem; font-size:.85rem; }
+.account-card :is(input:not([type="checkbox"]),select) { width:100%; min-width:0; padding:.6rem; background:transparent; border:1px solid var(--workspace-border); border-radius:.55rem; }
+.account-card .account-check { display:flex; align-items:center; gap:.5rem; }
+.account-card ul { list-style:disc; padding-left:1.15rem; }
+.account-support { max-width:34rem; }
+.account-support a { text-align:center; }
+.account-price { font-size:1.8rem; font-weight:700; }
+.account-qr { max-width:100%; width:13rem; aspect-ratio:1; object-fit:contain; background:white; border-radius:.65rem; }
+@media(max-width:700px) { .account-columns { grid-template-columns:1fr; } }

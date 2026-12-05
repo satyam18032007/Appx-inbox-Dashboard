@@ -37,6 +37,7 @@
   <script src="/keyboard.js" defer></script>
   <script src="/campaign-audience.js"></script>
   <script src="/automation.js" defer></script>
+  <script src="/account-tools.js" defer></script>
   <script src="/vendor/opus-recorder/recorder.min.js" defer></script>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
@@ -121,6 +122,11 @@
             <button id="btn-settings-sign-out" type="button" class="workspace-link">Sign out</button>
           </div>
         </details>
+        <div class="account-nav">
+          <button type="button" data-tab="upgrade" data-owner-menu class="nav-tab workspace-link"><span aria-hidden="true">◇</span>Upgrade Plans</button>
+          <button type="button" data-tab="support" class="nav-tab workspace-link"><span aria-hidden="true">◌</span>Support</button>
+          <button type="button" data-tab="profile" class="nav-tab workspace-link"><span aria-hidden="true">◉</span>Profile</button>
+        </div>
       </nav>
       <div class="workspace-account">
         <span id="user-pill" class="block truncate text-xs text-slate-400"></span>
@@ -622,6 +628,61 @@
         <div id="ai-test-output" class="hidden p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-sm space-y-2" role="status"></div>
       </aside></div>
     </section>
+    <section id="view-profile" class="hidden account-page">
+      <header><h1>Profile</h1><p>Manage your login details and workspace identity.</p></header>
+      <p id="profile-status" role="status" class="text-sm"></p>
+      <div class="account-columns">
+        <form id="account-profile-form" class="account-card" hidden>
+          <h2>Account details</h2>
+          <label>Full name<input name="name" required maxlength="120" autocomplete="name" /></label>
+          <label>Account email<input name="email" type="email" readonly /></label>
+          <label>Connected WhatsApp number<input name="connectedPhone" readonly placeholder="No WhatsApp number connected" /></label>
+          <label>Contact mobile<input name="phone" type="tel" maxlength="25" autocomplete="tel" placeholder="+91…" /></label>
+          <label>Business website<input name="website" type="url" maxlength="350" placeholder="https://…" /></label>
+          <button type="submit" class="ai-primary">Save profile</button>
+          <button type="button" id="profile-brand" data-owner-menu class="workflow-control">Edit workspace brand &amp; WhatsApp profile</button>
+        </form>
+        <form id="account-password-form" class="account-card" hidden>
+          <h2>Security</h2>
+          <p id="profile-plan-status" class="text-sm"></p>
+          <label>Current password<input name="currentPassword" type="password" required maxlength="256" autocomplete="current-password" /></label>
+          <label>New password<input name="newPassword" type="password" required minlength="6" maxlength="256" autocomplete="new-password" /></label>
+          <label>Confirm new password<input name="confirmation" type="password" required minlength="6" maxlength="256" autocomplete="new-password" /></label>
+          <label class="account-check"><input type="checkbox" id="account-show-passwords" /> Show passwords</label>
+          <button type="submit" class="ai-primary">Update password</button>
+          <p id="account-password-status" role="status"></p>
+        </form>
+      </div>
+    </section>
+    <section id="view-support" class="hidden account-page">
+      <header><h1>Support</h1><p>Get help with your AppX workspace.</p></header>
+      <div class="account-card account-support">
+        <h2>WhatsApp support</h2>
+        <p>Choose what you need help with to prepare a message.</p>
+        <label>Topic<select id="account-support-topic"><option>Meta API setup</option><option>Campaigns and delivery</option><option>AI Replies</option><option>Plans and payments</option><option>Something else</option></select></label>
+        <a id="account-support-link" class="ai-primary" target="_blank" rel="noopener noreferrer" hidden>Open WhatsApp support</a>
+        <p id="account-support-status" role="status"></p>
+      </div>
+    </section>
+    <section id="view-upgrade" class="hidden account-page">
+      <header><h1>Upgrade Plans</h1><p>Compare monthly and yearly access for your workspace.</p></header>
+      <div id="account-plan-options" class="account-columns"></div>
+      <p id="account-upgrade-status" role="status" class="text-sm"></p>
+      <div id="account-checkout" class="account-columns" hidden>
+        <div class="account-card">
+          <h2 id="account-checkout-price">Pay via UPI</h2>
+          <img id="account-plan-qr" class="account-qr" alt="UPI payment QR for the selected plan" referrerpolicy="no-referrer" />
+          <p>Check the merchant name and amount in your UPI app before paying.</p>
+        </div>
+        <form id="account-payment-form" class="account-card">
+          <h2>Submit payment proof</h2>
+          <label>UPI transaction reference (UTR)<input name="utr" required inputmode="numeric" pattern="[0-9]{12}" maxlength="12" /></label>
+          <label>Payment screenshot<input name="proof" required type="file" accept="image/png,image/jpeg,.png,.jpeg,.jpg" /></label>
+          <p>JPEG or PNG up to 2 MB. Your upgrade will appear as pending after submission.</p>
+          <button type="submit" class="ai-primary">Submit for verification</button>
+        </form>
+      </div>
+    </section>
     <section id="view-automations" class="hidden mx-auto w-full max-w-7xl space-y-5 px-4 py-6 sm:px-6">
       <div>
         <h1 class="text-xl font-bold text-slate-900 sm:text-2xl">Campaign Workflows</h1>
@@ -1076,7 +1137,9 @@
 
     function initialWorkspaceTab() {
       if (selectedCampaign) return "campaign";
-      return authQuery.get("view") === "inbox" ? "chat" : state.user.workspace_preferences?.home || "dashboard";
+      const view = authQuery.get("view");
+      if (["profile","support"].includes(view) || (view === "upgrade" && !state.user.team_role)) return view;
+      return view === "inbox" ? "chat" : state.user.workspace_preferences?.home || "dashboard";
     }
 
     function setSessionRestoring(restoring) {
@@ -2318,6 +2381,7 @@
       if (mobileWorkspace.matches) setMobileThread(false);
       const url = new URL(location.href);
       if (tab === "chat") url.searchParams.set("view", "inbox");
+      else if (["profile","support","upgrade"].includes(tab)) url.searchParams.set("view",tab);
       else url.searchParams.delete("view");
       if (tab === "chat" && inboxCampaign) url.searchParams.set("inbox_campaign", inboxCampaign);
       else url.searchParams.delete("inbox_campaign");
@@ -2328,13 +2392,14 @@
       }
       if (url.href !== location.href) history.replaceState(history.state, "", url);
       state.activeTab = tab;
-      ["chat", "dashboard", "sheet", "ai", "automations", "campaign"].forEach(t => document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab));
+      ["chat", "dashboard", "sheet", "ai", "automations", "campaign", "upgrade", "support", "profile"].forEach(t => document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab));
       document.querySelectorAll(".nav-tab").forEach(btn => {
         if (btn.dataset.tab === tab) btn.setAttribute("aria-current", "page");
         else btn.removeAttribute("aria-current");
       });
-      document.getElementById("workspace-page").textContent = { chat: "Inbox", dashboard: "Dashboard", sheet: "Contacts", ai: "AI Replies", automations: "Campaign Workflows", campaign: "Campaign report" }[tab];
+      document.getElementById("workspace-page").textContent = { chat: "Inbox", dashboard: "Dashboard", sheet: "Contacts", ai: "AI Replies", automations: "Campaign Workflows", campaign: "Campaign report", upgrade: "Upgrade Plans", support: "Support", profile: "Profile" }[tab];
       document.getElementById("workspace-content").scrollTop = 0;
+      if (["profile","support","upgrade"].includes(tab)) window.loadAccountTools?.(tab);
       if (tab === "dashboard") renderDashboard();
       if (tab === "sheet") renderSheet();
       if (tab === "chat") {

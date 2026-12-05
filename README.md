@@ -86,3 +86,7 @@ Set the server-only environment variables APPX_MONTHLY_WORKSPACES and APPX_YEARL
 ## Workspace AI provider
 
 Owners connect a Gemini or OpenAI API key in AI Replies, load available text models, and save their business facts. The server uses those facts for the prompt and keeps the key encrypted. Configure APPX_AI_KEY_ENCRYPTION_SECRET as a stable server-only secret before connecting workspaces if you want encryption independent of the Supabase service key. When unset, the service key is used to derive the encryption key. Changing the effective encryption secret requires affected workspaces to reconnect. Existing workspaces that have not configured or disconnected a provider can continue to use the legacy deployment Gemini connection. New workspaces use their own provider keys.
+
+## Account tools and manual payment proofs
+
+Set APPX_SUPPORT_WHATSAPP to the AppX support number in international format. Set APPX_MONTHLY_UPI_QR_URL and APPX_YEARLY_UPI_QR_URL to HTTPS images of AppX's fixed-amount UPI QR codes for ₹699 and ₹7,000 respectively. Unconfigured checkout stays closed. A payment submission requires a 12-digit reference and a JPEG or PNG screenshot. The server creates a private appx-private-payment-proofs bucket and saves a single pending record per workspace. The pending record does not activate the plan. Owner review and plan activation are separate work.

@@ -1,3 +1,4 @@
+const { accountInfo, supportInfo, upgradeInfo, submitPayment, httpsUrl } = require("../lib/account-tools");
 const crypto = require("crypto");
 const { getSupabase, hashPassword, verifyPassword, requireUser, getAuthToken, createSessionToken, sessionDigest, setSessionCookie, sameOrigin, sanitizeUser } = require("./_lib");
 
@@ -7,6 +8,12 @@ module.exports = async (req, res) => {
     const sb = getSupabase();
 
     if (req.method === "GET") {
+      if (req.query.action === "account_tools") {
+        const self = await requireUser(req, res);
+        if (!self) return;
+        const ownWorkspace = !req.headers["x-appx-workspace"] || req.headers["x-appx-workspace"] === self.id;
+        return res.json({ account: accountInfo(self), support: supportInfo(), ...(ownWorkspace && req.query.section === "upgrade" ? {upgrade:await upgradeInfo(sb,self)} : {}) });
+      }
       const user = await requireUser(req, res, "auth");
       if (!user) return;
       return res.status(200).json({ user: sanitizeUser(user) });
@@ -18,6 +25,47 @@ module.exports = async (req, res) => {
 
     if (!sameOrigin(req)) return res.status(403).json({ error: "Invalid request origin." });
     const action = req.query.action || (req.body && req.body.action) || "login";
+
+    if (["account_profile","change_password","payment_proof"].includes(action)) {
+      const user = await requireUser(req, res, undefined, { allowExpired:true });
+      if (!user) return;
+      if (action === "account_profile") {
+        const {name, phone="", website=""} = req.body || {};
+        const safePhone = typeof phone === "string" ? phone.trim().replace(/[\s()-]/g,"") : null;
+        const safeWebsite = typeof website === "string" && website.length <= 350 ? website.trim() : null;
+        if (typeof name !== "string" || !name.trim() || name.trim().length > 120 ||
+            safePhone === null || (safePhone && !/^\+?[1-9]\d{9,14}$/.test(safePhone)) ||
+            safeWebsite === null || (safeWebsite && !httpsUrl(safeWebsite))) {
+          return res.status(400).json({error:"Enter a name, a valid phone number, and an HTTPS website if supplied."});
+        }
+        const details = { phone:safePhone, website:safeWebsite ? httpsUrl(safeWebsite) : "" };
+        const {data,error} = await sb.from("users").update({name:name.trim(),workspace_preferences:{...user.workspace_preferences,account:details}})
+          .eq("id",user.id).eq("workspace_preferences",JSON.stringify(user.workspace_preferences || {})).select("*").maybeSingle();
+        if (error) throw error;
+        if (!data) return res.status(409).json({error:"Profile settings changed. Reload Profile and try again."});
+        return res.json({account:accountInfo(data)});
+      }
+      if (action === "payment_proof") {
+        if (req.headers["x-appx-workspace"] && req.headers["x-appx-workspace"] !== user.id) return res.status(403).json({error:"Open your own workspace to upgrade."});
+        try { return res.status(201).json({pending:await submitPayment(sb,user,req.body || {})}); }
+        catch (err) { return res.status(400).json({error:err.message}); }
+      }
+      const { currentPassword, newPassword } = req.body || {};
+      if (typeof currentPassword !== "string" || currentPassword.length > 256 || typeof newPassword !== "string" ||
+          newPassword.length < 6 || newPassword.length > 256 || currentPassword === newPassword) {
+        return res.status(400).json({error:"Choose a different password of 6 to 256 characters."});
+      }
+      const {data:permitted,error:rateError} = await sb.rpc("appx_allow_auth_request",{ p_key:sessionDigest("change-password:" + user.id) });
+      if (rateError) throw rateError;
+      if (!permitted) return res.status(429).json({error:"Too many attempts. Try again later."});
+      if (!verifyPassword(currentPassword,user.password_hash)) return res.status(400).json({error:"Current password is incorrect."});
+      const {data:updated,error} = await sb.from("users").update({password_hash:hashPassword(newPassword)})
+        .eq("id",user.id).eq("password_hash",user.password_hash).select("id").maybeSingle();
+      if (error) throw error;
+      if (!updated) return res.status(409).json({error:"Your password changed elsewhere. Try again with the current password."});
+      const {error:sessionError} = await sb.from("sessions").delete().eq("user_id",user.id).neq("token",sessionDigest(getAuthToken(req)));
+      return res.json({status:"updated",sessionsRevoked:!sessionError});
+    }
 
     if (action === "workspace_preferences") {
       const user = await requireUser(req, res, "workspace_preferences");
@@ -32,10 +80,11 @@ module.exports = async (req, res) => {
           (logo && !/^data:image\/(webp|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(logo))) {
         return res.status(400).json({ error: "Choose a smaller PNG, JPG or WebP logo." });
       }
-      const preferences = { name: displayName, accent, home, logo };
+      const preferences = { ...user.workspace_preferences, name: displayName, accent, home, logo };
       const { data: updated, error } = await sb.from("users")
-        .update({ workspace_preferences: preferences }).eq("id", user.id).select("*").single();
+        .update({ workspace_preferences: preferences }).eq("id", user.id).eq("workspace_preferences", JSON.stringify(user.workspace_preferences || {})).select("*").maybeSingle();
       if (error) throw error;
+      if (!updated) return res.status(409).json({error:"Profile settings changed. Reopen Customize workspace and try again."});
       return res.status(200).json({ user: sanitizeUser(updated) });
     }
 

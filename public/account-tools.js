@@ -1,0 +1,147 @@
+(() => {
+  const byId = id => document.getElementById(id);
+  const profile = byId("account-profile-form");
+  const password = byId("account-password-form");
+  const payment = byId("account-payment-form");
+  const supportLink = byId("account-support-link");
+  const supportTopic = byId("account-support-topic");
+  const checkout = byId("account-checkout");
+  const options = byId("account-plan-options");
+  const upgradeStatus = byId("account-upgrade-status");
+  const rupees = value => new Intl.NumberFormat("en-IN", {style:"currency",currency:"INR",maximumFractionDigits:0}).format(value);
+  let generation = 0, selected = "", upgrade = null, supportUrl = "";
+
+  function supportDraft() {
+    if (!supportUrl) return;
+    const url = new URL(supportUrl);
+    url.searchParams.set("text", "Hi AppX Support, I need help with " + supportTopic.value + ".");
+    supportLink.href = url.href;
+  }
+
+  function renderPlans() {
+    const plans = upgrade?.plans || {};
+    if (!plans[selected]) selected = Object.keys(plans)[0] || "";
+    options.replaceChildren();
+    for (const [key,plan] of Object.entries(plans)) {
+      const card = document.createElement("article");
+      card.className = "account-card";
+      const title = document.createElement("h2");
+      title.textContent = plan.label;
+      const price = document.createElement("div");
+      price.className = "account-price";
+      price.textContent = rupees(plan.amount) + (key === "monthly" ? " / month" : " / year");
+      const items = document.createElement("ul");
+      for (const feature of ["Shared inbox, campaigns and AI Replies", "Campaign sending within your applicable Meta limits", "Meta and AI provider charges billed separately"]) {
+        const item = document.createElement("li");
+        item.textContent = feature;
+        items.append(item);
+      }
+      const choose = document.createElement("button");
+      choose.type = "button";
+      choose.className = "workflow-control";
+      choose.setAttribute("aria-pressed", String(selected === key));
+      choose.textContent = selected === key ? plan.label + " selected" : "Select " + plan.label;
+      choose.disabled = Boolean(upgrade?.pending);
+      choose.addEventListener("click", () => { selected = key; payment.reset(); renderPlans(); options.querySelector('[aria-pressed="true"]')?.focus(); });
+      card.append(title,price,items,choose);
+      options.append(card);
+    }
+    const plan = plans[selected];
+    checkout.hidden = !plan?.qr || Boolean(upgrade?.pending);
+    if (checkout.hidden) byId("account-plan-qr").removeAttribute("src");
+    else {
+      byId("account-plan-qr").src = plan.qr;
+      byId("account-checkout-price").textContent = "Pay " + rupees(plan.amount) + " via UPI";
+    }
+    upgradeStatus.textContent = upgrade?.pending
+      ? "Payment proof submitted · Pending verification · " + rupees(upgrade.pending.amount)
+      : plan?.qr ? "" : "UPI payment is unavailable for this plan.";
+  }
+
+  window.loadAccountTools = async section => {
+    const ticket = ++generation;
+    const token = state.token;
+    const status = byId(section === "profile" ? "profile-status" : "account-" + section + "-status");
+    status.textContent = "Loading…";
+    if (section === "profile") profile.hidden = password.hidden = true;
+    if (section === "support") { supportLink.hidden = true; supportLink.removeAttribute("href"); }
+    if (section === "upgrade") { upgrade = null; options.replaceChildren(); checkout.hidden = true; }
+    try {
+      const result = await apiFetch("/api/auth?action=account_tools&section=" + section);
+      if (ticket !== generation || token !== state.token) return;
+      status.textContent = "";
+      if (section === "profile") {
+        for (const field of ["name","email","phone","website","connectedPhone"]) profile.elements[field].value = result.account[field] || "";
+        const quota = state.user.team_role ? null : state.user.beta_message_quota;
+        byId("profile-plan-status").textContent = state.user.team_role ? ""
+          : state.user.beta_expired ? "Free beta ended"
+          : quota ? `Free beta · ${Math.max(0,quota.limit - (quota.used || 0) - (quota.pending || 0))} of ${quota.limit} messages remaining` : "";
+        profile.hidden = password.hidden = false;
+      } else if (section === "support") {
+        supportUrl = result.support.whatsapp;
+        supportLink.hidden = !supportUrl;
+        if (supportUrl) supportDraft();
+        else status.textContent = "WhatsApp support number has not been configured.";
+      } else {
+        if (!result.upgrade) throw new Error("Open your own workspace to view upgrade options.");
+        upgrade = result.upgrade;
+        renderPlans();
+      }
+    } catch (error) {
+      if (ticket === generation && token === state.token) status.textContent = error.message;
+    }
+  };
+
+  byId("profile-brand").addEventListener("click", () => byId("btn-workspace-preferences").click());
+  supportTopic.addEventListener("change", supportDraft);
+  byId("account-show-passwords").addEventListener("change", event => {
+    for (const name of ["currentPassword","newPassword","confirmation"]) password.elements[name].type = event.target.checked ? "text" : "password";
+  });
+  function submit(form, status, handler) {
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const button = form.querySelector('button[type="submit"]');
+      if (button.disabled) return;
+      const token = state.token;
+      button.disabled = true;
+      status.textContent = "";
+      try {
+        await handler(Object.fromEntries(new FormData(form)), token);
+      } catch (error) {
+        if (token === state.token) status.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+  const post = (action,body) => apiFetch("/api/auth?action=" + action,{method:"POST",body:JSON.stringify(body)});
+  submit(profile,byId("profile-status"),async (data,token) => {
+    await post("account_profile",{name:data.name,phone:data.phone,website:data.website});
+    if (token !== state.token) return;
+    byId("profile-status").textContent = "Profile saved.";
+  });
+  submit(password,byId("account-password-status"),async (data,token) => {
+    if (data.newPassword !== data.confirmation) throw new Error("New passwords do not match.");
+    const saved = await post("change_password",{currentPassword:data.currentPassword,newPassword:data.newPassword});
+    if (token !== state.token) return;
+    password.reset();
+    for (const field of ["currentPassword","newPassword","confirmation"]) password.elements[field].type = "password";
+    byId("account-password-status").textContent = saved.sessionsRevoked ? "Password updated. Other sign-ins have been ended." : "Password updated. Other sign-ins could not be ended.";
+  });
+  submit(payment,upgradeStatus,async ({utr,proof},token) => {
+    const plan = selected;
+    if (upgrade?.pending || !upgrade?.plans[plan]?.qr) throw new Error("UPI checkout is unavailable.");
+    if (!proof?.size || proof.size > 2*1024*1024) throw new Error("Choose a JPEG or PNG payment screenshot up to 2 MB.");
+    const screenshot = await new Promise((resolve,reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(",")[1]);
+      reader.onerror = () => reject(new Error("Could not read your screenshot."));
+      reader.readAsDataURL(proof);
+    });
+    if (token !== state.token) return;
+    const {pending} = await post("payment_proof",{plan,utr,screenshot});
+    if (token !== state.token) return;
+    payment.reset();
+    if (upgrade) { upgrade.pending = pending; renderPlans(); }
+  });
+})();
