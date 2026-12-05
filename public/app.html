@@ -101,16 +101,7 @@
         <button type="button" data-tab="dashboard" class="nav-tab workspace-link" aria-current="page"><span aria-hidden="true">◫</span>Dashboard</button>
         <button type="button" data-tab="chat" class="nav-tab workspace-link"><span aria-hidden="true">▤</span>Inbox<span id="nav-unread-badge" class="menu-badge hidden">0</span></button>
         <button type="button" data-tab="sheet" class="nav-tab workspace-link"><span aria-hidden="true">▦</span>Excel Sheet</button>
-        <details class="workspace-group" data-owner-menu>
-          <summary class="workspace-link"><span aria-hidden="true">✦</span>AI Agent<span id="nav-ai-dot" class="ml-auto w-1.5 h-1.5 rounded-full bg-slate-400"></span></summary>
-          <div class="workspace-submenu">
-            <button type="button" data-tab="ai" class="nav-tab workspace-link">Overview</button>
-            <button type="button" data-tab="ai" data-destination="ai-business-setup" class="nav-tab workspace-link">Business setup</button>
-            <button type="button" data-tab="ai" data-destination="ai-reply-settings" class="nav-tab workspace-link">Auto-reply settings</button>
-            <button type="button" data-tab="ai" data-destination="ai-brochures" class="nav-tab workspace-link">Brochures &amp; offers</button>
-            <button type="button" data-tab="ai" data-destination="ai-test-message" class="nav-tab workspace-link">Test a reply</button>
-          </div>
-        </details>
+        <button type="button" data-owner-menu data-tab="ai" class="nav-tab workspace-link"><span aria-hidden="true">✦</span>AI Agent<span id="nav-ai-dot" class="ml-auto w-1.5 h-1.5 rounded-full bg-slate-400" aria-hidden="true"></span></button>
         <button type="button" data-owner-menu data-tab="automations" class="nav-tab workspace-link"><span aria-hidden="true">⟲</span>Automations</button>
         <details id="campaign-nav" class="workspace-group">
           <summary class="workspace-link"><span aria-hidden="true">▧</span>Campaigns<span id="campaign-nav-count" class="campaign-nav-count" aria-label="Named campaigns"></span></summary>
@@ -462,122 +453,123 @@
     </section>
 
     <!-- VIEW 4: AI SALES QUALIFIER AGENT & CATEGORY ASSET KITS -->
-    <section id="view-ai" class="hidden max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <section id="view-ai" class="hidden max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 space-y-4">
       <div>
         <h1 class="text-xl sm:text-2xl font-bold text-slate-900">AI Agent</h1>
-        <p class="text-sm text-slate-500">Set up how the assistant answers customers, shares brochures and brings your team in.</p>
       </div>
-      <div id="ai-business-setup" tabindex="-1" class="workspace-destination flex flex-wrap items-center justify-between gap-4 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+      <nav id="ai-section-nav" class="ai-section-nav" aria-label="AI Agent sections">
+        <button type="button" data-ai-section="business" aria-controls="ai-business-setup" aria-pressed="false">Business</button>
+        <button type="button" data-ai-section="replies" aria-controls="form-ai-settings" aria-pressed="true">Replies</button>
+        <button type="button" data-ai-section="brochures" aria-controls="ai-brochure-panel" aria-pressed="false">Brochures</button>
+      </nav>
+      <div id="ai-business-setup" data-ai-panel="business" tabindex="-1" class="hidden workspace-destination flex flex-wrap items-center justify-between gap-4 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
         <div>
-          <h2 class="text-sm font-semibold text-indigo-950">Business information</h2>
+          <h2 class="text-sm font-semibold text-slate-900">Business information</h2>
           <p id="ai-business-status" class="text-xs text-indigo-800 mt-1">Answer a few questions to set up your AI assistant.</p>
         </div>
         <button id="btn-ai-onboard" type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white">Start guided setup</button>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <!-- AI Settings Form -->
-        <form id="form-ai-settings" class="lg:col-span-6 bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4 text-sm">
-          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div>
-              <h2 id="ai-reply-settings" tabindex="-1" class="workspace-destination font-semibold text-slate-900">Auto-reply and demo alerts</h2>
-              <p class="text-xs text-slate-500">Gemini is managed by the project owner.</p>
-            </div>
-            <label class="inline-flex items-center gap-2 cursor-pointer">
-              <input id="ai-enabled-toggle" name="ai_enabled" type="checkbox" class="w-4 h-4 text-indigo-600 rounded" />
-              <span class="text-xs font-semibold text-indigo-700">AI Auto-Reply ON</span>
-            </label>
+      <form id="form-ai-settings" data-ai-panel="replies" class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4 text-sm">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h2 id="ai-reply-settings" tabindex="-1" class="workspace-destination font-semibold text-slate-900">Auto-reply and demo alerts</h2>
+            <p class="text-xs text-slate-500">Gemini is managed by the project owner.</p>
           </div>
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input id="ai-enabled-toggle" name="ai_enabled" type="checkbox" class="w-4 h-4 text-indigo-600 rounded" />
+            <span class="text-xs font-semibold text-indigo-700">AI Auto-Reply ON</span>
+          </label>
+        </div>
 
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Optional Qualification Question Limit</label>
-              <input id="ai-max-q" name="ai_max_questions" type="number" min="0" max="8" value="0" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
-              <p class="mt-1 text-[11px] text-slate-500">0 = adaptive with no fixed cap. Assets can go out immediately.</p>
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Your Alert Phone (Demo SMS/WA)</label>
-              <input id="ai-alert-phone" name="owner_alert_phone" placeholder="e.g. 917600501642" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-3">
-            <label class="text-xs font-medium text-slate-700">Reply language
-              <select id="ai-reply-language" name="ai_reply_language" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2 py-2">
-                <option value="auto">Match customer</option><option value="en">English</option><option value="hinglish">Hinglish</option>
-                <option value="hi">Hindi</option><option value="gu">Gujarati</option><option value="mr">Marathi</option>
-              </select>
-            </label>
-            <label class="text-xs font-medium text-slate-700">Gemini reply limit per chat
-              <input id="ai-reply-limit" name="ai_reply_limit" type="number" min="0" max="50" class="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-2" />
-              <span class="block mt-1 text-[11px] text-slate-500">0 allows unlimited AI turns. At the limit, the chat waits for your team.</span>
-            </label>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Optional Qualification Question Limit</label>
+            <input id="ai-max-q" name="ai_max_questions" type="number" min="0" max="8" value="0" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+            <p class="mt-1 text-[11px] text-slate-500">0 = adaptive with no fixed cap. Assets can go out immediately.</p>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">Fast2SMS API Key (Optional — for Carrier SMS Alert)</label>
-            <input id="ai-fast2sms-key" name="fast2sms_api_key" type="password" placeholder="Optional Fast2SMS key for direct SMS to your mobile" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+            <label class="block text-xs font-medium text-slate-700 mb-1">Your Alert Phone (Demo SMS/WA)</label>
+            <input id="ai-alert-phone" name="owner_alert_phone" placeholder="e.g. 917600501642" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
           </div>
+        </div>
 
-          <details id="legacy-ai-script" class="space-y-2">
-            <summary class="cursor-pointer text-xs font-medium text-slate-700">Advanced script settings</summary>
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <label class="block text-xs font-medium text-slate-700">AI Sales Script / Qualification Questions</label>
-              <button type="button" id="btn-ai-suggest" class="px-2.5 py-1 rounded-md bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 text-[11px] font-semibold">✨ AI Suggest Script</button>
-            </div>
-            <div data-coaching-only class="flex flex-wrap gap-1.5" id="ai-preset-chips">
-              <button type="button" data-preset="educator" class="preset-chip px-2 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-[11px]">Educator / Coaching</button>
-              <button type="button" data-preset="upsc" class="preset-chip px-2 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-[11px]">UPSC / GPSC</button>
-              <button type="button" data-preset="creator" class="preset-chip px-2 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-[11px]">Creator / Social Media</button>
-            </div>
-            <textarea id="ai-prompt" name="ai_system_prompt" rows="4" placeholder="Click a preset above or ✨ AI Suggest Script..." class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs"></textarea>
-            <p id="ai-script-status" class="text-xs text-slate-600" aria-live="polite"></p>
-          </details>
-
-          <p id="ai-readiness" class="text-xs text-slate-600" aria-live="polite"></p>
-          <label class="block text-xs font-medium text-slate-700">
-            Test customer message
-            <input id="ai-test-message" type="text" maxlength="2000" placeholder="e.g. AppX kaise kaam karta hai?" class="workspace-destination mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+        <div class="grid grid-cols-2 gap-3">
+          <label class="text-xs font-medium text-slate-700">Reply language
+            <select id="ai-reply-language" name="ai_reply_language" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2 py-2">
+              <option value="auto">Match customer</option><option value="en">English</option><option value="hinglish">Hinglish</option>
+              <option value="hi">Hindi</option><option value="gu">Gujarati</option><option value="mr">Marathi</option>
+            </select>
           </label>
-          <div class="flex gap-2">
-            <button type="submit" class="flex-1 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs transition">Save AI Agent Settings</button>
-            <button type="button" id="btn-ai-test-run" class="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs transition">Test AI Reply</button>
-          </div>
-          <div id="ai-test-output" class="hidden p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1"></div>
-        </form>
+          <label class="text-xs font-medium text-slate-700">Gemini reply limit per chat
+            <input id="ai-reply-limit" name="ai_reply_limit" type="number" min="0" max="50" class="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-2" />
+            <span class="block mt-1 text-[11px] text-slate-500">0 allows unlimited AI turns. At the limit, the chat waits for your team.</span>
+          </label>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Fast2SMS API Key (Optional — for Carrier SMS Alert)</label>
+          <input id="ai-fast2sms-key" name="fast2sms_api_key" type="password" placeholder="Optional Fast2SMS key for direct SMS to your mobile" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+        </div>
 
-        <!-- Category Asset Kits -->
-        <div class="lg:col-span-6 bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-          <div class="border-b border-slate-100 pb-3">
-            <h2 id="ai-brochures" tabindex="-1" class="workspace-destination font-semibold text-slate-900 text-sm">Brochures, catalogs and offers</h2>
-            <p class="text-xs text-slate-500">Add a brochure, catalog or offer the AI can share when it matches what a customer is asking about.</p>
+        <details id="legacy-ai-script" class="space-y-2">
+          <summary class="cursor-pointer text-xs font-medium text-slate-700">Advanced script settings</summary>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="block text-xs font-medium text-slate-700">AI Sales Script / Qualification Questions</label>
+            <button type="button" id="btn-ai-suggest" class="px-2.5 py-1 rounded-md bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 text-[11px] font-semibold">✨ AI Suggest Script</button>
           </div>
+          <div data-coaching-only class="flex flex-wrap gap-1.5" id="ai-preset-chips">
+            <button type="button" data-preset="educator" class="preset-chip px-2 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-[11px]">Educator / Coaching</button>
+            <button type="button" data-preset="upsc" class="preset-chip px-2 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-[11px]">UPSC / GPSC</button>
+            <button type="button" data-preset="creator" class="preset-chip px-2 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-[11px]">Creator / Social Media</button>
+          </div>
+          <textarea id="ai-prompt" name="ai_system_prompt" rows="4" placeholder="Click a preset above or ✨ AI Suggest Script..." class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs"></textarea>
+          <p id="ai-script-status" class="text-xs text-slate-600" aria-live="polite"></p>
+        </details>
 
-          <form id="form-add-kit" class="space-y-2.5 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-            <div class="grid grid-cols-2 gap-2">
+        <p id="ai-readiness" class="text-xs text-slate-600" aria-live="polite"></p>
+        <label class="block text-xs font-medium text-slate-700">
+          Test customer message
+          <input id="ai-test-message" type="text" maxlength="2000" placeholder="e.g. AppX kaise kaam karta hai?" class="workspace-destination mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+        </label>
+        <div class="flex gap-2">
+          <button type="submit" class="flex-1 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs transition">Save AI Agent Settings</button>
+          <button type="button" id="btn-ai-test-run" class="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs transition">Test AI Reply</button>
+        </div>
+        <div id="ai-test-output" class="hidden p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1"></div>
+      </form>
+
+      <!-- Category Asset Kits -->
+      <div id="ai-brochure-panel" data-ai-panel="brochures" class="hidden bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="border-b border-slate-100 pb-3">
+          <h2 id="ai-brochures" tabindex="-1" class="workspace-destination font-semibold text-slate-900 text-sm">Brochures, catalogs and offers</h2>
+          <p class="text-xs text-slate-500">Add a brochure, catalog or offer the AI can share when it matches what a customer is asking about.</p>
+        </div>
+
+        <form id="form-add-kit" tabindex="-1" class="space-y-2.5 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <div class="grid grid-cols-2 gap-2">
             <input name="category_name" required placeholder="Brochure or offer name" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
             <input name="keywords" placeholder="When to share (e.g. birthday cakes)" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
-            </div>
-            <div class="grid grid-cols-3 gap-2">
-              <input name="asset_url" placeholder="Public PDF / Image / Brochure URL" class="col-span-2 px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
-              <select name="asset_type" class="px-2 py-2 rounded-lg border border-slate-300 bg-white">
-                <option value="document">PDF / Doc</option>
-                <option value="image">Image / Poster</option>
-                <option value="video">Video</option>
-              </select>
-            </div>
-            <label class="block space-y-1">
-              <span>Or choose a brochure file from your laptop</span>
-              <input name="asset_file" type="file" accept="image/jpeg,image/png,video/mp4,application/pdf,.jpg,.jpeg,.png,.mp4,.pdf" class="block w-full rounded-lg border border-slate-300 bg-white p-2" />
-              <span class="block text-slate-600">JPG/PNG up to 5 MB, MP4 up to 16 MB, PDF up to 25 MB</span>
-            </label>
-            <textarea name="message_text" rows="3" maxlength="1024" placeholder="Message sent with the brochure (links, a sample, or an offer)" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white"></textarea>
-            <p id="kit-edit-note" class="hidden text-slate-600">Leave the file and URL fields empty to keep the current attachment.</p>
-            <button type="submit" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium">+ Add Category Asset Kit</button>
-            <button id="kit-edit-cancel" type="button" class="hidden px-4 py-2">Cancel edit</button>
-          </form>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <input name="asset_url" placeholder="Public PDF / Image / Brochure URL" class="col-span-2 px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
+            <select name="asset_type" class="px-2 py-2 rounded-lg border border-slate-300 bg-white">
+              <option value="document">PDF / Doc</option>
+              <option value="image">Image / Poster</option>
+              <option value="video">Video</option>
+            </select>
+          </div>
+          <label class="block space-y-1">
+            <span>Or choose a brochure file from your laptop</span>
+            <input name="asset_file" type="file" accept="image/jpeg,image/png,video/mp4,application/pdf,.jpg,.jpeg,.png,.mp4,.pdf" class="block w-full rounded-lg border border-slate-300 bg-white p-2" />
+            <span class="block text-slate-600">JPG/PNG up to 5 MB, MP4 up to 16 MB, PDF up to 25 MB</span>
+          </label>
+          <textarea name="message_text" rows="3" maxlength="1024" placeholder="Message sent with the brochure (links, a sample, or an offer)" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white"></textarea>
+          <p id="kit-edit-note" class="hidden text-slate-600">Leave the file and URL fields empty to keep the current attachment.</p>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium">+ Add Category Asset Kit</button>
+          <button id="kit-edit-cancel" type="button" class="hidden px-4 py-2">Cancel edit</button>
+        </form>
 
-          <div id="asset-kits-list" class="divide-y divide-slate-100 max-h-64 overflow-y-auto text-xs"></div>
-        </div>
+        <div id="asset-kits-list" class="divide-y divide-slate-100 max-h-64 overflow-y-auto text-xs"></div>
       </div>
     </section>
     <section id="view-automations" class="hidden mx-auto w-full max-w-6xl space-y-5 px-4 py-6 sm:px-6">
@@ -2056,6 +2048,15 @@
         : `<tr><td colspan="10" class="py-8 text-center text-slate-400">No leads yet.</td></tr>`;
     }
 
+    function selectAiSection(section) {
+      for (const panel of document.querySelectorAll("[data-ai-panel]")) {
+        panel.classList.toggle("hidden", panel.dataset.aiPanel !== section);
+      }
+      for (const button of document.querySelectorAll("[data-ai-section]")) {
+        button.setAttribute("aria-pressed", String(button.dataset.aiSection === section));
+      }
+    }
+
     function switchTab(tab, destination = "") {
       if (mobileWorkspace.matches) setMobileThread(false);
       const url = new URL(location.href);
@@ -2070,19 +2071,19 @@
       state.activeTab = tab;
       ["chat", "dashboard", "sheet", "ai", "automations", "campaign"].forEach(t => document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab));
       document.querySelectorAll(".nav-tab").forEach(btn => {
-        const selected = btn.dataset.tab === tab && (btn.dataset.destination || "") === destination;
-        if (selected) {
-          btn.setAttribute("aria-current", "page");
-          const group = btn.closest(".workspace-group");
-          if (group) group.open = true;
-        } else btn.removeAttribute("aria-current");
+        if (btn.dataset.tab === tab) btn.setAttribute("aria-current", "page");
+        else btn.removeAttribute("aria-current");
       });
       document.getElementById("workspace-page").textContent = { chat: "Inbox", dashboard: "Dashboard", sheet: "Excel Sheet", ai: "AI Agent", automations: "Automations", campaign: "Campaign report" }[tab];
       document.getElementById("workspace-content").scrollTop = 0;
       if (tab === "dashboard") renderDashboard();
       if (tab === "sheet") renderSheet();
       if (tab === "chat") renderChatList();
-      if (tab === "ai") loadAiAndKits().catch(error => showToast(error.message));
+      if (tab === "ai") {
+        const targetPanel = document.getElementById(destination)?.closest("[data-ai-panel]");
+        if (targetPanel) selectAiSection(targetPanel.dataset.aiPanel);
+        loadAiAndKits().catch(error => showToast(error.message));
+      }
       if (tab === "automations") window.loadAutomationBuilder();
       if (tab === "campaign") {
         document.getElementById("campaign-nav").open = true;
@@ -2742,10 +2743,14 @@ Regards,
       document.getElementById("main-nav").addEventListener("click", e => {
         const button = e.target.closest(".nav-tab");
         if (!button) return;
-        switchTab(button.dataset.tab, button.dataset.destination);
+        switchTab(button.dataset.tab);
         if (button.dataset.tab === "chat" && !mobileWorkspace.matches && !state.activeLeadId && state.leads.length) {
           selectChatThread(state.leads[0].id);
         }
+      });
+      document.getElementById("ai-section-nav").addEventListener("click", event => {
+        const button = event.target.closest("[data-ai-section]");
+        if (button) selectAiSection(button.dataset.aiSection);
       });
       document.getElementById("workspace-sidebar").addEventListener("click", e => {
         if (e.target.closest("button.workspace-link")) setWorkspaceMenu(false);
