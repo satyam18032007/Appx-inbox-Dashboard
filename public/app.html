@@ -747,9 +747,9 @@
   </dialog>
 
   <div id="modal-workspace-preferences" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-    <form id="form-workspace-preferences" class="bg-white rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
+    <form id="form-workspace-preferences" class="bg-white rounded-2xl w-full max-w-xl p-6 shadow-xl space-y-4 max-h-[90dvh] overflow-y-auto">
       <h2 class="font-semibold text-slate-900">Customize workspace</h2>
-      <label class="block text-sm text-slate-700">Workspace name
+      <label class="block text-sm text-slate-700">Workspace name in AppX
         <input name="name" required maxlength="80" class="mt-1 block w-full rounded-lg border border-slate-300 p-2" />
       </label>
       <div class="grid grid-cols-2 gap-4">
@@ -760,10 +760,33 @@
           <select name="home" class="mt-1 block h-10 w-full rounded-lg border border-slate-300 bg-white px-2"><option value="chat">Inbox</option><option value="dashboard">Dashboard</option><option value="sheet">Contacts</option></select>
         </label>
       </div>
-      <label class="block text-sm text-slate-700">Workspace logo
+      <label class="block text-sm text-slate-700">Workspace logo in AppX
         <input name="logo" type="file" accept="image/png,image/jpeg,image/webp" class="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-xs" />
       </label>
       <label class="flex items-center gap-2 text-sm text-slate-700"><input name="removeLogo" type="checkbox" /> Remove current logo</label>
+      <section class="rounded-xl border border-slate-200 p-4 space-y-3 text-sm" aria-labelledby="business-profile-heading">
+        <div class="flex items-center justify-between gap-2">
+          <h3 id="business-profile-heading" class="font-semibold">Customer-facing WhatsApp profile</h3>
+          <button id="meta-profile-refresh" type="button" class="workflow-control">Refresh from Meta</button>
+        </div>
+        <div id="meta-profile-preview" class="hidden flex items-start gap-3">
+          <img id="meta-profile-photo" alt="Current WhatsApp profile photo" referrerpolicy="no-referrer" class="hidden h-12 w-12 rounded-full object-cover" />
+          <dl id="meta-profile-details" class="min-w-0 break-words grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1"></dl>
+        </div>
+        <div id="meta-profile-editor" class="hidden space-y-3">
+          <p class="text-xs text-slate-600">Manage the sender display name in WhatsApp Manager. The profile photo can be published here.</p>
+          <label class="block">New WhatsApp profile photo
+            <input id="meta-profile-file" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" class="mt-1 block w-full text-xs" />
+            <span class="text-xs text-slate-600">Use a square JPEG or PNG up to 2 MB.</span>
+          </label>
+          <details>
+            <summary class="cursor-pointer text-xs">Meta App ID if automatic detection fails</summary>
+            <input id="meta-profile-app-id" aria-label="Meta App ID" inputmode="numeric" maxlength="30" placeholder="Meta app dashboard → App Settings" class="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-xs" />
+          </details>
+          <button id="meta-profile-publish" type="button" class="workflow-control">Publish photo to WhatsApp</button>
+        </div>
+        <p id="meta-profile-status" class="break-words text-xs text-slate-600" role="status"></p>
+      </section>
       <p id="workspace-preferences-error" class="text-sm text-rose-700" role="alert"></p>
       <div class="flex justify-end gap-2">
         <button type="button" data-close-modal="modal-workspace-preferences" class="px-4 py-2 rounded-lg border border-slate-300 text-slate-700">Close</button>
@@ -3016,6 +3039,97 @@ Regards,
       mobileWorkspace.addEventListener("change", () => setWorkspaceMenu(false));
       const preferencesForm = document.getElementById("form-workspace-preferences");
       const preferencesError = document.getElementById("workspace-preferences-error");
+      const metaProfile = document.getElementById("meta-profile-preview");
+      const metaProfileDetails = document.getElementById("meta-profile-details");
+      const metaPhoto = document.getElementById("meta-profile-photo");
+      const metaFile = document.getElementById("meta-profile-file");
+      const metaAppId = document.getElementById("meta-profile-app-id");
+      const metaStatus = document.getElementById("meta-profile-status");
+      const metaEditor = document.getElementById("meta-profile-editor");
+      const metaRefresh = document.getElementById("meta-profile-refresh");
+      const metaPublish = document.getElementById("meta-profile-publish");
+      let profileGeneration = 0;
+      async function refreshBusinessProfile(published = false) {
+        const generation = ++profileGeneration;
+        const token = state.token;
+        metaProfile.classList.add("hidden");
+        metaPhoto.removeAttribute("src");
+        metaEditor.classList.toggle("hidden", !state.user?.meta_configured);
+        metaRefresh.disabled = !state.user?.meta_configured;
+        if (metaRefresh.disabled) {
+          metaStatus.textContent = "Connect a WhatsApp number from Meta API Setup to see the public profile.";
+          return;
+        }
+        metaRefresh.disabled = true;
+        metaStatus.textContent = "Reading the profile from Meta…";
+        try {
+          const { profile } = await apiFetch("/api/meta?action=business_profile");
+          if (token !== state.token || generation !== profileGeneration) return;
+          const items = [["Display name",profile.name],["Phone",profile.phone],["About",profile.about],
+            ["Description",profile.description],["Category",profile.category],["Address",profile.address],
+            ["Email",profile.email],["Websites",profile.websites.join(" · ")]];
+          metaProfileDetails.replaceChildren();
+          for (const [label,value] of items) {
+            const term = document.createElement("dt");
+            term.className = "font-medium";
+            term.textContent = label;
+            const detail = document.createElement("dd");
+            detail.textContent = value || "—";
+            metaProfileDetails.append(term,detail);
+          }
+          const hasPhoto = /^https:\/\//i.test(profile.photo);
+          metaPhoto.classList.toggle("hidden", !hasPhoto);
+          if (hasPhoto) metaPhoto.src = profile.photo;
+          metaProfile.classList.remove("hidden");
+          metaStatus.textContent = published
+            ? "Meta accepted the photo. Check the business profile from a separate WhatsApp account to confirm what customers see."
+            : "Profile read from your connected Meta number.";
+        } catch (error) {
+          if (token === state.token && generation === profileGeneration) metaStatus.textContent = published
+            ? "Meta accepted the photo. Refresh from Meta to check the profile. " + error.message : error.message;
+        } finally {
+          if (token === state.token && generation === profileGeneration) metaRefresh.disabled = false;
+        }
+      }
+      metaRefresh.addEventListener("click", () => refreshBusinessProfile());
+      metaPublish.addEventListener("click", async () => {
+        const file = metaFile.files[0];
+        if (!file || !file.size || file.size > 2 * 1024 * 1024) {
+          metaStatus.textContent = "Choose a JPEG or PNG up to 2 MB.";
+          return;
+        }
+        if (metaPublish.disabled) return;
+        const token = state.token;
+        ++profileGeneration;
+        metaPublish.disabled = metaRefresh.disabled = metaFile.disabled = true;
+        metaStatus.textContent = "Publishing the photo on Meta…";
+        try {
+          const photo = await new Promise((resolve,reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result).split(",")[1]);
+            reader.onerror = () => reject(new Error("Could not read this image."));
+            reader.readAsDataURL(file);
+          });
+          if (token !== state.token) return;
+          await apiFetch("/api/meta?action=business_profile", {
+            method:"POST", body: JSON.stringify({photo, app_id:metaAppId.value.trim()})
+          });
+          if (token !== state.token) return;
+          metaFile.value = "";
+          await refreshBusinessProfile(true);
+        } catch (error) {
+          if (token === state.token) {
+            metaStatus.textContent = error.message;
+            if (error.message.startsWith("Enter your connected Meta App ID")) {
+              metaAppId.closest("details").open = true;
+              metaAppId.focus();
+            }
+          }
+        } finally {
+          metaPublish.disabled = metaFile.disabled = false;
+          if (token === state.token) metaRefresh.disabled = false;
+        }
+      });
       document.getElementById("btn-workspace-preferences").addEventListener("click", () => {
         const preferences = state.user.workspace_preferences || {};
         preferencesForm.reset();
@@ -3024,6 +3138,7 @@ Regards,
         preferencesForm.elements.home.value = preferences.home || "dashboard";
         preferencesError.textContent = "";
         openModal("modal-workspace-preferences");
+        refreshBusinessProfile();
       });
       preferencesForm.addEventListener("submit", async event => {
         event.preventDefault();
