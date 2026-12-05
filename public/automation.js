@@ -12,6 +12,9 @@
       if (action.type === "reply") return `<li><strong>Reply:</strong> <span class="whitespace-pre-wrap">${escapeHtml(action.text)}</span></li>`;
       if (action.type === "brochure") return `<li><strong>Share brochure:</strong> ${escapeHtml(action.name)}${action.asset?.text ? ` <span class="whitespace-pre-wrap">${escapeHtml(action.asset.text)}</span>` : ""}</li>`;
       if (action.type === "status") return `<li><strong>Set lead status:</strong> ${escapeHtml(action.status)}</li>`;
+      if (action.type === "add_tag" || action.type === "remove_tag") {
+        return `<li><strong>${action.type === "add_tag" ? "Add tag" : "Remove tag"}:</strong> ${escapeHtml(action.tag)}</li>`;
+      }
       return "<li><strong>Hand off to team.</strong> Flag the chat in Inbox and pause AI on this chat.</li>";
     }).join("")}</ol>`;
   }
@@ -20,8 +23,9 @@
     return plan.rules.map(rule => {
       const trigger = rule.any_message ? "Any eligible inbound message" : `Message matches any of ${rule.terms.join(", ")}`;
       const timing = rule.days.length ? ` · ${rule.days.join(", ")} (IST)` : "";
+      const conditions = [rule.first_inbound ? "First customer message only" : "", rule.requires_tag ? `Requires tag: ${rule.requires_tag}` : ""].filter(Boolean);
       return `<div class="break-words rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
-        <p class="mb-2 font-semibold text-slate-900">${escapeHtml(trigger + timing)}</p>${renderActions(rule.actions)}
+        <p class="mb-2 font-semibold text-slate-900">${escapeHtml([trigger + timing, ...conditions].join(" · "))}</p>${renderActions(rule.actions)}
       </div>`;
     }).join("");
   }
@@ -162,7 +166,10 @@
       element("notice").textContent = "";
       element("test-result").textContent = "Testing…";
       try {
-        const { match } = await request("workflow_test", { id, revision, sample: element("sample").value, date: element("date").value });
+        const { match } = await request("workflow_test", {
+          id, revision, sample: element("sample").value, date: element("date").value,
+          firstInbound: element("first-message").checked, sampleTags: element("sample-tags").value,
+        });
         if (!current()) return;
         element("test-result").innerHTML = match
           ? `<p class="mb-1 font-medium">This draft would run these actions</p>${renderActions(match.actions)}`

@@ -417,6 +417,15 @@ module.exports = async (req, res) => {
             // === AI SALES QUALIFIER AGENT (Gemini + Category Assets + Owner Demo Alert) ===
             if (user.ai_enabled && getGeminiApiKey() && !lead.ai_paused && reply_type !== "Opted out" && reply_type !== "Not interested") {
               try {
+                const replyLimit = Number(user.ai_reply_limit || 0);
+                if (replyLimit && lead.ai_reply_turns >= replyLimit) {
+                  const paused = await sb.from("leads").update({
+                    ai_paused: true, ticket_state: "Pending",
+                    notes: [lead.notes, "AI reply limit reached. Team review needed."].filter(Boolean).join(" | "),
+                  }).eq("user_id", userId).eq("id", lead.id).eq("ai_reply_turns", lead.ai_reply_turns).neq("reply_type", "Opted out");
+                  if (paused.error) throw paused.error;
+                  continue;
+                }
                 const [{ data: history, error: historyError }, { data: assetKits, error: kitsError }] = await Promise.all([
                   sb.from("messages").select("direction, body").eq("lead_id", lead.id).eq("user_id", userId).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(12),
                   sb.from("asset_kits").select("*").eq("user_id", userId),
@@ -480,12 +489,23 @@ module.exports = async (req, res) => {
                   if (!reply && guided && aiOut.team_handoff) reply = aiOut.reply_language === "roman_hindi"
                     ? "Is request mein hamari team aapki madad kar sakti hai. Main ise team ke liye flag kar raha hoon."
                     : "I’ll flag this for our team so they can help.";
+                  const category = String(aiOut.detected_category || "").toLowerCase();
+                  const candidateKits = guided ? assetKits.filter(kit => kit.category_name.toLowerCase() === category) : assetKits;
+                  const matchedKit = aiOut.send_assets && (guided || !lead.assets_sent) ? selectAssetKit(candidateKits, category) : null;
+                  if (reply || matchedKit) {
+                    const { data: reserved, error } = await sb.rpc("appx_reserve_ai_turn", {
+                      p_user: userId, p_lead: lead.id, p_limit: replyLimit,
+                    });
+                    if (error) throw error;
+                    if (!reserved) continue;
+                  }
                   if (reply) {
                     if (automatedIntro) {
                       await sendAutomatedIntro(sb, user, lead, reply);
                       continue;
                     }
                     const replyWaId = await sendMetaWhatsApp({ user, toPhone: fromPhone, text: reply, mode: "reply" });
+                    if (!replyWaId) throw new Error("WhatsApp did not confirm the AI reply.");
                     await sb.from("messages").insert({
                       user_id: userId,
                       lead_id: lead.id,
@@ -493,18 +513,14 @@ module.exports = async (req, res) => {
                       body: reply,
                       wa_message_id: replyWaId,
                       delivery_status: "AI Sent",
+                      ai_generated: true,
                     });
                     if (qualificationAllowed && aiOut.asked_a_question) leadUpdates.ai_questions_asked = asked + 1;
                     leadUpdates.last_message = reply;
                   }
 
                   // 2. Send Category-Based Brochure / Voucher / Assets once qualified
-                  if (aiOut.send_assets && (guided || !lead.assets_sent) && assetKits.length > 0) {
-                    const category = aiOut.detected_category.toLowerCase();
-                    const candidateKits = guided ? assetKits.filter(kit => kit.category_name.toLowerCase() === category) : assetKits;
-                    const matchedKit = selectAssetKit(candidateKits, aiOut.detected_category);
-
-                    if (matchedKit) {
+                  if (matchedKit) {
                       const { data: claim, error: claimError } = guided
                         ? await sb.from("ai_asset_deliveries").insert({ user_id: userId, lead_id: lead.id, category }).select("lead_id").single()
                         : await sb.from("leads").update({ assets_sent: true })
@@ -554,6 +570,7 @@ module.exports = async (req, res) => {
                             body: assetBody,
                             wa_message_id: assetWaId,
                             delivery_status: "AI Sent",
+                            ai_generated: true,
                           });
                           leadUpdates.last_message = assetBody;
                           leadUpdates.assets_sent = true;
@@ -568,7 +585,6 @@ module.exports = async (req, res) => {
                           throw error;
                         }
                       }
-                    }
                   }
 
                   if (guided && aiOut.team_handoff) {

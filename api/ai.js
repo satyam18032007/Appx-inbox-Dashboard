@@ -1,6 +1,6 @@
 const { randomUUID } = require("node:crypto");
 const { manageAutomation } = require("../lib/automation");
-const { getSupabase, requireUser, sanitizeUser, getGeminiApiKey, generateGeminiText, runGeminiSalesAgent, ASSET_BUCKET, ASSET_MEDIA, ensurePrivateAssetStorage } = require("./_lib");
+const { getSupabase, requireUser, sanitizeUser, getGeminiApiKey, generateGeminiText, runGeminiSalesAgent, REPLY_LANGUAGES, ASSET_BUCKET, ASSET_MEDIA, ensurePrivateAssetStorage } = require("./_lib");
 
 module.exports = async (req, res) => {
   try {
@@ -25,6 +25,8 @@ module.exports = async (req, res) => {
       const {
         ai_enabled = user.ai_enabled,
         ai_max_questions = user.ai_max_questions ?? 0,
+        ai_reply_language = user.ai_reply_language || "auto",
+        ai_reply_limit = user.ai_reply_limit ?? 0,
         ai_system_prompt = user.ai_system_prompt ?? "",
         owner_alert_phone = user.owner_alert_phone ?? "",
         fast2sms_api_key = "",
@@ -34,12 +36,19 @@ module.exports = async (req, res) => {
       if (!Number.isInteger(ceiling) || ceiling < 0 || ceiling > 8) {
         return res.status(400).json({ error: "Set the optional question limit to 0 through 8." });
       }
+      const replyLimit = Number(ai_reply_limit);
+      if (!Number.isInteger(replyLimit) || replyLimit < 0 || replyLimit > 50 ||
+          typeof ai_reply_language !== "string" || !Object.hasOwn(REPLY_LANGUAGES, ai_reply_language)) {
+        return res.status(400).json({ error: "Choose a supported language and an automatic reply limit from 0 to 50." });
+      }
       if (user.beta_ends_at && Boolean(ai_enabled) && !user.ai_business_profile && !String(ai_system_prompt || "").trim()) {
         return res.status(400).json({ error: "Complete guided setup before enabling automatic replies." });
       }
       const updates = {
         ai_enabled: Boolean(ai_enabled),
         ai_max_questions: ceiling,
+        ai_reply_language,
+        ai_reply_limit: replyLimit,
         ai_system_prompt: String(ai_system_prompt || "").trim(),
         owner_alert_phone: String(owner_alert_phone || "").trim(),
       };

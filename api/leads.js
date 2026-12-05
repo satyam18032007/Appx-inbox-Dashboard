@@ -117,6 +117,7 @@ module.exports = async (req, res) => {
           else updates[k] = req.body[k];
         }
       }
+      if (req.query.action === "resume_ai" && updates.ai_paused === false) updates.ai_reply_turns = 0;
       if (updates.status && !VALID_STATUSES.includes(updates.status)) {
         return res.status(400).json({ error: "Invalid status." });
       }

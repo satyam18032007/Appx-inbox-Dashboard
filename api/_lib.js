@@ -146,6 +146,8 @@ function sanitizeUser(u) {
     ai_enabled: Boolean(u.ai_enabled),
     ai_configured: Boolean(getGeminiApiKey()),
     ai_max_questions: Number(u.ai_max_questions ?? 0),
+    ai_reply_language: u.ai_reply_language || "auto",
+    ai_reply_limit: Number(u.ai_reply_limit ?? 0),
     ai_system_prompt: u.ai_system_prompt || "",
     ai_business_profile: u.ai_business_profile || null,
     owner_alert_phone: u.owner_alert_phone || "",
@@ -475,6 +477,19 @@ function getGeminiApiKey() {
   return process.env.GEMINI_API_KEY?.trim() || "";
 }
 
+const REPLY_LANGUAGES = {
+  auto: "Match the latest clear customer language. Use Roman Hindi for Hindi or Hinglish. Default to English when unclear.",
+  en: "Always write the customer-facing reply in professional English.",
+  hinglish: "Always write the customer-facing reply in natural Roman Hindi or Hinglish.",
+  hi: "Always write the customer-facing reply in Hindi using Devanagari.",
+  gu: "Always write the customer-facing reply in Gujarati.",
+  mr: "Always write the customer-facing reply in Marathi.",
+};
+
+function replyLanguageInstruction(user) {
+  return REPLY_LANGUAGES[user.ai_reply_language] || REPLY_LANGUAGES.auto;
+}
+
 async function generateGeminiText(apiKey, request) {
   const models = ["gemini-4-hydrogen", "gemini-3.5-flash-lite"];
   const body = JSON.stringify(request);
@@ -706,7 +721,9 @@ Return STRICT JSON ONLY:
   }
 
   const raw = await generateGeminiText(apiKey, {
-    systemInstruction: { parts: [{ text: systemPrompt }] },
+    systemInstruction: { parts: [{ text: user.ai_reply_language && user.ai_reply_language !== "auto"
+      ? `${systemPrompt}\nWorkspace owner language preference overrides other language guidance: ${replyLanguageInstruction(user)}`
+      : systemPrompt }] },
     contents: [{ role: "user", parts }],
     generationConfig: { responseMimeType: "application/json" },
   });
@@ -808,6 +825,8 @@ module.exports = {
   sendOwnerAlert,
   getGeminiApiKey,
   generateGeminiText,
+  REPLY_LANGUAGES,
+  replyLanguageInstruction,
   COACHING_TEST_MARKER,
   COACHING_TEST_USED,
   CAMPAIGN_FOLLOW_UP_MARKER,
