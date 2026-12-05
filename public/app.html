@@ -165,33 +165,30 @@
     <!-- VIEW 1: INBOX -->
     <section id="view-chat" class="hidden flex-1 flex flex-col lg:flex-row lg:overflow-hidden bg-white">
       <aside id="inbox-chat-list" class="w-full lg:w-[360px] xl:w-[390px] border-r border-slate-200 flex flex-col lg:h-full shrink-0 bg-white" aria-label="Inbox conversations">
-        <div class="p-4 pb-3 space-y-3 border-b border-slate-200">
+        <div class="inbox-controls p-4 border-b border-slate-200">
           <div class="flex items-center justify-between">
-            <h1 class="text-xl font-bold text-slate-900">Inbox</h1>
+            <div>
+              <h1 class="text-xl font-bold text-slate-900">Inbox</h1>
+              <p id="sheet-synced-label" class="inbox-sync">Live synced</p>
+            </div>
             <button id="btn-inbox-add" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">+ Add Lead</button>
           </div>
-          <input id="chat-search" type="text" placeholder="Search name, number or message" class="w-full px-3.5 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white" />
+          <input id="chat-search" type="search" aria-label="Search chats" placeholder="Search chats" class="w-full px-3.5 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white" />
 
-          <div class="flex items-center justify-between text-xs pt-0.5">
-            <span class="font-semibold text-slate-800">Campaign replies</span>
-            <span id="sheet-synced-label" class="text-[11px] text-slate-400">Live synced</span>
-          </div>
-
-          <div class="flex flex-wrap gap-1.5" id="reply-type-filters">
-            <button data-rtype="All" class="rtype-chip px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">All chats <span id="cnt-all" class="ml-0.5 font-semibold">0</span></button>
-            <button data-rtype="Interested" class="rtype-chip px-2.5 py-1 rounded-lg text-xs font-medium bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">Interested <span id="cnt-interested" class="ml-0.5 font-semibold">0</span></button>
-            <button data-rtype="Free text" class="rtype-chip px-2.5 py-1 rounded-lg text-xs font-medium bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">Free text <span id="cnt-freetext" class="ml-0.5 font-semibold">0</span></button>
-            <button data-rtype="Not interested" class="rtype-chip px-2.5 py-1 rounded-lg text-xs font-medium bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">Not interested <span id="cnt-notint" class="ml-0.5 font-semibold">0</span></button>
-            <button data-rtype="Opted out" class="rtype-chip px-2.5 py-1 rounded-lg text-xs font-medium bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">Opted out <span id="cnt-optedout" class="ml-0.5 font-semibold">0</span></button>
-            <button data-rtype="No response" class="rtype-chip px-2.5 py-1 rounded-lg text-xs font-medium bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">No response <span id="cnt-noresp" class="ml-0.5 font-semibold">0</span></button>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-1 pt-0.5 text-xs" id="ticket-state-filters">
-            <button data-tstate="All" class="tstate-tab px-2.5 py-1 rounded-md font-medium bg-indigo-50 text-indigo-700">All</button>
-            <button data-tstate="Unread" class="tstate-tab px-2.5 py-1 rounded-md font-medium text-slate-600 hover:bg-slate-100">Unread</button>
-            <button data-tstate="Pending" class="tstate-tab px-2.5 py-1 rounded-md font-medium text-slate-600 hover:bg-slate-100">Pending</button>
-            <button data-tstate="Resolved" class="tstate-tab px-2.5 py-1 rounded-md font-medium text-slate-600 hover:bg-slate-100">Resolved</button>
-            <button data-tstate="Failed" class="tstate-tab px-2.5 py-1 rounded-md font-medium text-slate-600 hover:bg-slate-100">Failed</button>
+          <div class="inbox-filters">
+            <label>Campaign replies
+              <select id="reply-type-filters">
+                <option value="All">All chats</option><option value="Interested">Interested</option>
+                <option value="Free text">Free text</option><option value="Not interested">Not interested</option>
+                <option value="Opted out">Opted out</option><option value="No response">No response</option>
+              </select>
+            </label>
+            <label>Chat status
+              <select id="ticket-state-filters">
+                <option value="All">Any status</option><option value="Unread">Unread</option>
+                <option value="Pending">Pending</option><option value="Resolved">Resolved</option><option value="Failed">Failed</option>
+              </select>
+            </label>
           </div>
         </div>
         <div id="chat-lead-list" class="max-h-48 lg:max-h-none flex-1 overflow-y-auto divide-y divide-slate-100"></div>
@@ -1594,12 +1591,17 @@
 
     function renderChatList() {
       const leads = state.leads;
-      document.getElementById("cnt-all").textContent = leads.length;
-      document.getElementById("cnt-interested").textContent = leads.filter(l => l.reply_type === "Interested").length;
-      document.getElementById("cnt-freetext").textContent = leads.filter(l => l.reply_type === "Free text").length;
-      document.getElementById("cnt-notint").textContent = leads.filter(l => l.reply_type === "Not interested").length;
-      document.getElementById("cnt-optedout").textContent = leads.filter(l => l.reply_type === "Opted out").length;
-      document.getElementById("cnt-noresp").textContent = leads.filter(l => l.reply_type === "No response" || !l.has_responded).length;
+      const replyCounts = new Map();
+      for (const lead of leads) {
+        const type = lead.reply_type || "No response";
+        replyCounts.set(type, (replyCounts.get(type) || 0) + 1);
+      }
+      for (const option of document.getElementById("reply-type-filters").options) {
+        const total = option.value === "All" ? leads.length : replyCounts.get(option.value) || 0;
+        const label = option.value === "All" ? "All chats" : option.value;
+        const text = `${label} · ${total.toLocaleString("en-IN")}`;
+        if (option.textContent !== text) option.textContent = text;
+      }
 
       const unreadTotal = leads.reduce((s, l) => s + Number(l.unread_count || 0), 0);
       const badge = document.getElementById("nav-unread-badge");
@@ -1608,7 +1610,7 @@
 
       const q = document.getElementById("chat-search").value.toLowerCase().trim();
       const filtered = leads.filter(l => {
-        if (state.replyTypeFilter !== "All" && l.reply_type !== state.replyTypeFilter) return false;
+        if (state.replyTypeFilter !== "All" && (l.reply_type || "No response") !== state.replyTypeFilter) return false;
         if (state.ticketStateFilter === "Unread" && !(l.unread_count > 0)) return false;
         if (["Pending", "Resolved", "Failed"].includes(state.ticketStateFilter) && l.ticket_state !== state.ticketStateFilter) return false;
         if (!q) return true;
@@ -2842,17 +2844,13 @@ Regards,
       document.getElementById("btn-sheet-export").addEventListener("click", downloadExcel);
       document.getElementById("bulk-send-toggle").addEventListener("change", e => document.getElementById("bulk-tpl-fields").classList.toggle("hidden", !e.target.checked));
 
-      document.getElementById("reply-type-filters").addEventListener("click", e => {
-        const btn = e.target.closest(".rtype-chip"); if (!btn) return;
-        state.replyTypeFilter = btn.dataset.rtype;
-        document.querySelectorAll(".rtype-chip").forEach(c => c.className = c.dataset.rtype === state.replyTypeFilter ? "rtype-chip px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200" : "rtype-chip px-2.5 py-1 rounded-lg text-xs font-medium bg-white text-slate-700 border border-slate-200 hover:bg-slate-50");
+      document.getElementById("reply-type-filters").addEventListener("change", e => {
+        state.replyTypeFilter = e.target.value;
         renderChatList();
       });
 
-      document.getElementById("ticket-state-filters").addEventListener("click", e => {
-        const btn = e.target.closest(".tstate-tab"); if (!btn) return;
-        state.ticketStateFilter = btn.dataset.tstate;
-        document.querySelectorAll(".tstate-tab").forEach(t => t.className = t.dataset.tstate === state.ticketStateFilter ? "tstate-tab px-2.5 py-1 rounded-md font-medium bg-indigo-50 text-indigo-700" : "tstate-tab px-2.5 py-1 rounded-md font-medium text-slate-600 hover:bg-slate-100");
+      document.getElementById("ticket-state-filters").addEventListener("change", e => {
+        state.ticketStateFilter = e.target.value;
         renderChatList();
       });
 
