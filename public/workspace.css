@@ -180,6 +180,64 @@
   border-radius: 12px;
   background: radial-gradient(circle, #cbd5e1 1px, transparent 1px) 0 0 / 17px 17px, #f3f7fb;
 }
+.campaign-editor:not(.hidden) { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(220px, 1fr); gap: 12px; align-items: stretch; }
+.automation-graph {
+  min-width: 0;
+  padding: 18px 12px;
+  border: 1px solid var(--workspace-border);
+  border-radius: 12px;
+  background: radial-gradient(circle, var(--workspace-border) 1px, transparent 1px) 0 0 / 15px 15px, var(--workspace-canvas);
+}
+.workflow-inspector {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--workspace-border);
+  border-radius: 12px;
+  background: var(--workspace-glass);
+  color: var(--workspace-muted);
+  font-size: 13px;
+}
+.workflow-inspector .workflow-field { width: 100%; }
+.workflow-graph-entry, .workflow-graph-handoff { display: grid; justify-items: center; }
+.workflow-graph-entry .workflow-node, .workflow-graph-handoff .workflow-node { width: min(210px, 100%); }
+.workflow-wire { width: 1px; height: 15px; background: var(--workspace-muted); opacity: .55; }
+.workflow-node {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  min-height: 76px;
+  padding: 8px;
+  border: 1px solid var(--workspace-border);
+  border-radius: 10px;
+  background: var(--workspace-raised);
+  color: var(--workspace-ink);
+  text-align: left;
+  font-size: 13px;
+  box-shadow: var(--workspace-shadow);
+}
+.workflow-node:hover, .workflow-node[aria-pressed="true"] { border-color: var(--workspace-accent-text); }
+.workflow-node[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--workspace-glow); }
+.workflow-node-label { color: var(--workspace-accent-text); font-size: 10px; font-weight: 750; letter-spacing: .035em; }
+.workflow-node-detail { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; color: var(--workspace-muted); font-size: 11px; }
+.workflow-reply-marker { border: 1px solid var(--workspace-border); border-radius: 999px; background: var(--workspace-glass); padding: 4px 9px; color: var(--workspace-muted); font-size: 11px; }
+.workflow-graph-branches { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 26px; }
+.workflow-graph-branches::before { content: ""; position: absolute; top: -12px; inset-inline: 12.5%; border-top: 1px solid var(--workspace-muted); opacity: .6; }
+.workflow-graph-branches .workflow-node::before { content: ""; position: absolute; left: 50%; top: -13px; height: 12px; border-left: 1px solid var(--workspace-muted); opacity: .6; }
+.workflow-graph-entry .workflow-reply-marker::after { content: ""; position: absolute; left: 50%; bottom: -15px; height: 15px; border-left: 1px solid var(--workspace-muted); opacity: .6; }
+.workflow-reply-marker { position: relative; }
+.workflow-graph-handoff { width: 51%; margin-left: auto; }
+@media (max-width: 760px) {
+  .campaign-editor:not(.hidden) { grid-template-columns: minmax(0, 1fr); }
+  .workflow-graph-branches { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
+  .workflow-graph-branches::before { inset-inline: 25%; }
+  .workflow-graph-handoff { width: 100%; }
+}
 .workflow-lane { flex: 1 1 290px; min-width: 0; color: #334155; font-size: 13px; }
 .workflow-card, .workflow-add {
   padding: 12px;

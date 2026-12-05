@@ -191,6 +191,7 @@
               <select id="ticket-state-filters">
                 <option value="All">Any status</option><option value="Unread">Unread</option>
                 <option value="Pending">Pending</option><option value="Resolved">Resolved</option><option value="Failed">Failed</option>
+                <option value="Handoff">Team handoff</option>
               </select>
             </label>
           </div>
@@ -575,14 +576,15 @@
         <div id="asset-kits-list" class="divide-y divide-slate-100 max-h-64 overflow-y-auto text-xs"></div>
       </div>
     </section>
-    <section id="view-automations" class="hidden mx-auto w-full max-w-6xl space-y-5 px-4 py-6 sm:px-6">
+    <section id="view-automations" class="hidden mx-auto w-full max-w-7xl space-y-5 px-4 py-6 sm:px-6">
       <div>
         <h1 class="text-xl font-bold text-slate-900 sm:text-2xl">Automations</h1>
         <p class="mt-1 text-sm text-slate-600">Connect WhatsApp triggers to action cards. Test the draft before activating it.</p>
       </div>
-      <div class="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <button id="automation-new" type="button" class="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">New automation</button>
+      <div class="grid items-start gap-4 lg:grid-cols-[205px_minmax(0,1fr)]">
+        <aside class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-2">
+          <button id="automation-new-campaign" type="button" class="w-full rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">+ Campaign flow</button>
+          <button id="automation-new" type="button" class="workflow-control w-full">+ Incoming rule</button>
           <div id="automation-list" class="mt-3 space-y-1 text-sm"></div>
         </aside>
         <div class="min-w-0 space-y-4">
@@ -590,6 +592,10 @@
             <fieldset id="automation-canvas-fields" class="space-y-4">
               <label class="workflow-field">Automation name<input id="automation-canvas-name" required maxlength="80" placeholder="e.g. Course brochure requests" /></label>
               <div id="automation-canvas" class="workflow-canvas"></div>
+              <div id="automation-campaign-editor" class="hidden campaign-editor">
+                <div id="automation-graph" class="automation-graph" aria-label="Campaign workflow"></div>
+                <div id="automation-inspector" class="workflow-inspector" role="region" aria-label="Selected card settings"></div>
+              </div>
               <div class="flex flex-wrap gap-2">
                 <button id="automation-add-trigger" type="button" class="workflow-control">+ Add another trigger</button>
                 <button id="automation-save" type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">Save draft</button>
@@ -598,7 +604,7 @@
             </fieldset>
           </form>
           <p id="automation-notice" class="break-words text-sm text-slate-600" role="status"></p>
-          <details class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <details id="automation-ai-draft" class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
           <summary class="cursor-pointer text-sm font-semibold">Draft or revise with AI</summary>
           <form id="automation-draft-form" class="mt-3 space-y-3">
             <label for="automation-instruction" id="automation-instruction-label" class="block text-sm font-semibold text-slate-900">What should happen?</label>
@@ -625,13 +631,13 @@
               <label for="automation-sample" class="text-sm font-medium">Try a sample customer message</label>
               <div class="flex flex-wrap gap-2">
                 <input id="automation-sample" maxlength="2000" class="min-w-0 flex-1 basis-48 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                <input id="automation-date" type="date" aria-label="Sample date (IST)" title="Sample date (IST)" class="rounded-lg border border-slate-300 px-2 py-2 text-sm" />
+                <input id="automation-date" data-rule-test type="date" aria-label="Sample date (IST)" title="Sample date (IST)" class="rounded-lg border border-slate-300 px-2 py-2 text-sm" />
                 <button type="submit" class="rounded-lg border border-indigo-200 px-3 py-2 text-sm font-semibold text-indigo-700">Test draft</button>
               </div>
               <label id="automation-choice-wrap" class="hidden text-sm font-medium">Or test a button choice
                 <select id="automation-choice" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm"></select>
               </label>
-              <div class="flex flex-wrap items-center gap-3 text-sm">
+              <div data-rule-test class="flex flex-wrap items-center gap-3 text-sm">
                 <label class="flex items-center gap-2"><input id="automation-first-message" type="checkbox" /> First customer message</label>
                 <input id="automation-sample-tags" placeholder="Sample tags, separated by commas" aria-label="Sample tags" maxlength="600" class="min-w-0 flex-1 rounded-lg border border-slate-300 px-2 py-1.5 text-xs" />
               </div>
@@ -640,6 +646,7 @@
             <div class="flex flex-wrap gap-2 border-t border-slate-200 pt-3">
               <button id="automation-approve" type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">Approve &amp; activate</button>
               <button id="automation-pause" type="button" class="hidden rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold">Pause</button>
+              <button id="automation-launch" type="button" class="hidden workflow-control">Use in campaign</button>
             </div>
             <p id="automation-connection" class="text-xs text-slate-600"></p>
           </div>
@@ -771,6 +778,7 @@
       <p id="bulk-dialog-intro" class="text-xs text-slate-500">Upload CSV with columns <code>name, phone, business_name</code>.</p>
       <form id="form-bulk-import" class="space-y-3 text-xs">
         <div><label for="bulk-campaign-label" class="block font-medium text-slate-700 mb-1">Campaign Label</label><input id="bulk-campaign-label" name="campaign_name" value="appx (Marketing)" maxlength="100" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /><p class="mt-1 text-slate-500">Use a label such as Diwali Bonus for a separate report. The default label is regular outreach.</p></div>
+        <p id="bulk-workflow-label" class="hidden rounded-lg border border-indigo-200 bg-indigo-50 p-2 font-medium text-indigo-800"></p>
         <label class="block space-y-1">
           <span class="font-medium text-slate-700">Recipients</span>
           <select name="recipient_mode" class="block w-full rounded-lg border border-slate-300 bg-white p-2">
@@ -1728,6 +1736,7 @@
 
     function renderChatList() {
       const leads = inboxLeads();
+      const handoffIds = new Set(state.leads.filter(lead => lead.workflow_handoff_at && lead.ai_paused).map(lead => lead.id));
       const replyCounts = new Map();
       for (const lead of leads) {
         const type = inboxReplyType(lead);
@@ -1750,6 +1759,7 @@
       const filtered = leads.filter(l => {
         if (state.replyTypeFilter !== "All" && inboxReplyType(l) !== state.replyTypeFilter) return false;
         if (state.ticketStateFilter === "Unread" && !(l.unread_count > 0)) return false;
+        if (state.ticketStateFilter === "Handoff" && !handoffIds.has(l.id)) return false;
         if (["Pending", "Resolved", "Failed"].includes(state.ticketStateFilter) && l.ticket_state !== state.ticketStateFilter) return false;
         if (!q) return true;
         const preview = inboxCampaign ? l.campaign_preview : l.last_message;
@@ -1773,6 +1783,7 @@
                 <div class="flex items-center gap-1">
                   <span class="text-[10px] font-medium px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">${escapeHtml(inboxReplyType(l))}</span>
                   ${l.detected_category ? `<span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">${escapeHtml(l.detected_category)}</span>` : ""}
+                  ${handoffIds.has(l.id) ? '<span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-amber-100 text-amber-700">Team handoff</span>' : ""}
                 </div>
                 ${l.unread_count > 0 ? `<span class="bg-indigo-600 text-white text-[10px] font-bold px-1.5 rounded-full">${l.unread_count}</span>` : ""}
               </div>
@@ -3263,6 +3274,9 @@ Regards,
       });
 
       const bulkForm = document.getElementById("form-bulk-import");
+      const workflowLabel = document.getElementById("bulk-workflow-label");
+      const workflowTemplatePicker = document.getElementById("bulk-template-select");
+      let launchWorkflow = null;
       function updateBulkRecipientMode() {
         const single = bulkForm.elements.recipient_mode.value === "single";
         document.getElementById("bulk-csv-recipient").classList.toggle("hidden", single);
@@ -3278,13 +3292,45 @@ Regards,
       }
       bulkForm.elements.recipient_mode.addEventListener("change", updateBulkRecipientMode);
       updateBulkRecipientMode();
-      function openCampaignForm(mode) {
+      function applyWorkflowOpening() {
+        if (launchWorkflow) {
+          const opening = launchWorkflow.approved.campaign;
+          workflowLabel.textContent = `Workflow: ${launchWorkflow.approved.name}`;
+          bulkForm.elements.campaign_name.value = opening.label;
+          bulkForm.elements.template_name.value = opening.template;
+          bulkForm.elements.template_lang.value = opening.language;
+          bulkForm.elements.send_template.checked = true;
+          bulkForm.elements.coaching_follow_up.checked = false;
+          const approved = [...workflowTemplatePicker.options].find(opt =>
+            opt.value === opening.template && opt.dataset.lang === opening.language);
+          if (approved) approved.selected = true;
+        }
+      }
+      function openCampaignForm(mode, workflow = null) {
+        if (launchWorkflow || workflow) {
+          bulkForm.reset();
+          workflowTemplatePicker.selectedIndex = 0;
+        }
+        launchWorkflow = workflow;
+        workflowLabel.classList.toggle("hidden", !workflow);
+        workflowTemplatePicker.disabled = Boolean(workflow);
+        for (const field of ["campaign_name", "template_name", "template_lang"]) bulkForm.elements[field].readOnly = Boolean(workflow);
+        bulkForm.elements.send_template.disabled = Boolean(workflow);
+        applyWorkflowOpening();
+        document.getElementById("bulk-tpl-fields").classList.toggle("hidden", !bulkForm.elements.send_template.checked);
         bulkForm.classList.remove("hidden");
         bulkForm.elements.recipient_mode.value = mode;
         updateBulkRecipientMode();
         openModal("modal-bulk-import");
         (mode === "single" ? bulkForm.elements.single_phone : bulkForm.elements.file).focus();
       }
+      window.openWorkflowCampaign = async workflow => {
+        openCampaignForm("csv", workflow);
+        await loadMetaTemplates(true);
+        if (launchWorkflow !== workflow) return;
+        applyWorkflowOpening();
+        renderTemplateValues(workflowTemplatePicker);
+      };
       for (const id of ["btn-bulk-open", "btn-dash-bulk", "btn-sheet-bulk"]) {
         document.getElementById(id).addEventListener("click", () => openCampaignForm("csv"));
       }
@@ -3312,7 +3358,7 @@ Regards,
               showToast("Enter a valid WhatsApp number, such as +91 98765 43210.");
               return;
             }
-            if (!fd.get("send_template") || !String(fd.get("template_name") || "").trim()) {
+            if ((!launchWorkflow && !fd.get("send_template")) || !String(fd.get("template_name") || "").trim()) {
               showToast("Enable template sending and select an approved Meta template.");
               return;
             }
@@ -3323,12 +3369,13 @@ Regards,
           if (!rows.length) { showToast("CSV has no rows"); return; }
           const settings = {
               campaign_name: fd.get("campaign_name") || "appx (Marketing)",
-              send_template: Boolean(fd.get("send_template")),
-              scheduled_at: fd.get("send_template") && fd.get("scheduled_at") ? new Date(fd.get("scheduled_at")).toISOString() : "",
-              coaching_follow_up: Boolean(fd.get("send_template") && fd.get("coaching_follow_up")),
+              send_template: Boolean(launchWorkflow || fd.get("send_template")),
+              scheduled_at: (launchWorkflow || fd.get("send_template")) && fd.get("scheduled_at") ? new Date(fd.get("scheduled_at")).toISOString() : "",
+              coaching_follow_up: Boolean(!launchWorkflow && fd.get("send_template") && fd.get("coaching_follow_up")),
+              ...(launchWorkflow ? { workflow_id: launchWorkflow.id, workflow_revision: launchWorkflow.approved_revision } : {}),
               template_name: fd.get("template_name") || "",
               template_lang: fd.get("template_lang") || "en",
-              ...(fd.get("send_template")
+              ...((launchWorkflow || fd.get("send_template"))
                 ? await readTemplateValues("bulk-template-select", fd.get("template_name"), fd.get("template_lang") || "en")
                 : {})
           };
@@ -3367,18 +3414,20 @@ Regards,
             }
             status.textContent = `Processed ${rows.length}/${rows.length} · Accepted by WhatsApp: ${accepted} · Failed: ${failed} · Other: ${other} · Follow-ups accepted: ${followUpSent} · Follow-ups stopped: ${followUpFailed} · Remaining: 0`;
             e.target.reset();
+            applyWorkflowOpening();
             updateBulkRecipientMode();
             renderTemplateValues(document.getElementById("bulk-template-select"));
-            document.getElementById("bulk-tpl-fields").classList.add("hidden");
+            document.getElementById("bulk-tpl-fields").classList.toggle("hidden", !launchWorkflow);
             loadCampaignCatalog(true);
             await refreshData();
             return;
           }
           res = await sendRows(rows);
           e.target.reset();
+          applyWorkflowOpening();
           updateBulkRecipientMode();
           renderTemplateValues(document.getElementById("bulk-template-select"));
-          document.getElementById("bulk-tpl-fields").classList.add("hidden");
+          document.getElementById("bulk-tpl-fields").classList.toggle("hidden", !launchWorkflow);
           if (res.scheduled) {
             scheduledList.open = true;
             await loadScheduledCampaigns();

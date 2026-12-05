@@ -1,4 +1,5 @@
 const { timingSafeEqual } = require("node:crypto");
+const { getActiveCampaignWorkflow } = require("../lib/campaign-workflow");
 const { getSupabase, requireUser, isBetaExpired, BETA_EXPIRED_MESSAGE, normalizePhone, sendMetaWhatsApp, getApprovedWhatsAppTemplate, formatSentTemplate, resolveTemplateHeader, CAMPAIGN_FOLLOW_UP_MARKER, getGeminiApiKey, getCampaignDateLeads } = require("./_lib");
 
 const VALID_STATUSES = [
@@ -131,7 +132,10 @@ module.exports = async (req, res) => {
           else updates[k] = req.body[k];
         }
       }
-      if (req.query.action === "resume_ai" && updates.ai_paused === false) updates.ai_reply_turns = 0;
+      if (req.query.action === "resume_ai" && updates.ai_paused === false) {
+        updates.ai_reply_turns = 0;
+        updates.workflow_handoff_at = null;
+      }
       if (updates.status && !VALID_STATUSES.includes(updates.status)) {
         return res.status(400).json({ error: "Invalid status." });
       }
@@ -188,12 +192,27 @@ async function runBulkCampaign(sb, user, payload, res) {
     template_image_base64,
     template_var_mode = "none", // 'none' | 'name' | 'name_business'
     scheduled_at = "",
+    workflow_id,
+    workflow_revision,
   } = payload;
   const campaign_name = String(campaignLabel || "").trim() || "appx (Marketing)";
   if (campaign_name.length > 100) return res.status(400).json({ error: "Use a campaign label up to 100 characters." });
   const namedCampaign = ["appx (marketing)", "meta whatsapp campaign"].includes(campaign_name.toLowerCase()) ? null : campaign_name;
   if (!Array.isArray(rows) || rows.length === 0) {
     return res.status(400).json({ error: "No contacts provided in CSV." });
+  }
+  let campaignWorkflow = null;
+  if (workflow_id !== undefined) {
+    campaignWorkflow = await getActiveCampaignWorkflow(sb, user.id, workflow_id);
+    if (!campaignWorkflow || campaignWorkflow.approved_revision !== workflow_revision) {
+      return res.status(409).json({ error: "This campaign workflow changed or was paused. Open it again before sending." });
+    }
+    const opening = campaignWorkflow.approved.campaign;
+    if (!send_template || campaign_name !== opening.label || template_name !== opening.template ||
+        template_lang !== opening.language || coaching_follow_up || !Array.isArray(automatic_follow_up_templates) ||
+        automatic_follow_up_templates.length) {
+      return res.status(400).json({ error: "Use this workflow's approved template and campaign label for the opening message." });
+    }
   }
   if (send_template && !template_name) return res.status(400).json({ error: "Choose an approved template." });
   if (send_template && template_params !== undefined &&
@@ -360,6 +379,7 @@ async function runBulkCampaign(sb, user, payload, res) {
           wa_message_id: waId,
           delivery_status: "Sent",
           campaign_name: namedCampaign,
+          ...(campaignWorkflow ? { campaign_workflow_id: campaignWorkflow.id } : {}),
         });
         sent++;
         if (recordError) {

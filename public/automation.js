@@ -1,12 +1,12 @@
 (() => {
   const element = name => document.getElementById("automation-" + name);
-  const ownerState = { userId: null, workflows: [], selected: null, connected: false, runs: [], kits: [] };
+  const ownerState = { userId: null, workflows: [], selected: null, connected: false, runs: [], kits: [], templates: [] };
   const lookup = () => ownerState.workflows.find(workflow => workflow.id === ownerState.selected);
   const request = (action, body) => apiFetch(`/api/ai?action=${action}`, body
     ? { method: "POST", body: JSON.stringify(body) } : undefined);
   let working = false;
   let loadVersion = 0;
-  let plan, dirty = false;
+  let plan, dirty = false, selectedNode = "opening";
   const actionNames = { reply: "Send message", brochure: "Send brochure", buttons: "Send button menu",
     status: "Set lead status", add_tag: "Add tag", remove_tag: "Remove tag", handoff: "Hand off to team" };
   const statuses = ["Interested", "Demo Requested", "Follow-up Due", "Not Interested"];
@@ -15,6 +15,55 @@
   const choicesFor = draft => draft.rules.flatMap(rule => rule.actions.flatMap(action => action.buttons || []));
   const splitList = value => value.split(",").map(item => item.trim()).filter(Boolean);
   const option = (value, label, selected) => `<option value="${escapeHtml(value)}"${selected ? " selected" : ""}>${escapeHtml(label)}</option>`;
+  const flowModes = { ai: "AI replies, then hands off", team: "Send straight to the team", none: "Wait for a manual reply" };
+  const branchNames = { yes: "YES", no: "NO", stop: "STOP", other: "Anything else" };
+
+  function renderCampaignGraph() {
+    const flow = plan.campaign;
+    const node = (id, eyebrow, title, detail) => `<button type="button" data-flow-node="${id}" aria-pressed="${selectedNode === id}" class="workflow-node">
+      <span class="workflow-node-label">${eyebrow}</span><strong>${title}</strong>
+      <span class="workflow-node-detail">${escapeHtml(detail)}</span></button>`;
+    const chosen = ownerState.templates.find(item => item.name === flow.template && item.language === flow.language);
+    element("graph").innerHTML = `<div class="workflow-graph-entry">
+      ${node("opening", "CAMPAIGN START", "Send template", chosen?.name || flow.template || "Choose an approved template")}
+      <span class="workflow-wire" aria-hidden="true"></span><span class="workflow-reply-marker">Customer replies</span>
+    </div>
+    <div class="workflow-graph-branches">
+      ${Object.entries(branchNames).map(([key, label]) => node(key, label, { yes: "Reply", no: "Close campaign", stop: "Unsubscribe", other: "Fallback" }[key],
+        key === "other" ? flowModes[flow.fallback] : flow[key] || (key === "stop" ? "Optional confirmation" : "Optional saved reply"))).join("")}
+    </div>
+    ${flow.fallback !== "none" ? `<div class="workflow-graph-handoff"><span class="workflow-wire" aria-hidden="true"></span>
+      ${node("handoff", "TEAM", "Hand off in Inbox", "Flag the chat and pause AI")}</div>` : ""}`;
+  }
+
+  function renderCampaignInspector() {
+    const flow = plan.campaign;
+    const key = selectedNode;
+    const title = { opening: "Starting message", yes: "When YES comes in", no: "When NO comes in", stop: "When STOP comes in", other: "If they write something else", handoff: "Team handoff" }[key];
+    let fields;
+    if (key === "opening") {
+      const templates = ownerState.templates;
+      const saved = `${flow.template}|${flow.language}`;
+      const options = templates.map(item => option(`${item.name}|${item.language}`, `${item.name} · ${item.language}`, saved === `${item.name}|${item.language}`));
+      if (flow.template && !templates.some(item => `${item.name}|${item.language}` === saved)) options.push(option(saved, `${flow.template} · ${flow.language}`, true));
+      fields = `<label class="workflow-field">Campaign label<input data-campaign-field="label" maxlength="100" value="${escapeHtml(flow.label)}" placeholder="e.g. December appointments" /></label>
+        <label class="workflow-field">Approved WhatsApp template<select data-campaign-field="opening">${option("", "Choose a template…", !flow.template)}${options.join("")}</select></label>
+        ${!templates.length ? '<p>Connect WhatsApp or sync your approved templates.</p>' : ""}
+        <button type="button" data-sync-flow-templates class="workflow-control">Sync templates</button>
+        <p>Set recipients and fill template variables or media when launching the campaign.</p>`;
+    } else if (key === "other") {
+      fields = `<label class="workflow-field">How to respond<select data-campaign-field="fallback">
+        ${Object.entries(flowModes).map(([value, label]) => option(value, label, value === flow.fallback)).join("")}</select></label>
+        ${flow.fallback === "ai" ? `<label class="workflow-field">AI goal<textarea data-campaign-field="goal" maxlength="700" rows="4" placeholder="e.g. Answer product questions. If they request a call, ask for a suitable time.">${escapeHtml(flow.goal)}</textarea></label>
+        <p>AI answers first. It uses your saved business facts and matches the customer's language.</p>` : ""}`;
+    } else if (key === "handoff") {
+      fields = '<p>The team sees a handoff badge and the request in the Inbox. AI pauses for that chat. If the workspace owner has SMS alerts configured, the owner can also receive an SMS.</p>';
+    } else {
+      const note = { yes: "The contact is marked Interested.", no: "This campaign stops for that contact.", stop: "The contact is opted out across the workspace. One confirmation is optional." }[key];
+      fields = `<label class="workflow-field">Saved reply<textarea data-campaign-field="${key}" maxlength="1400" rows="5" placeholder="Write the reply you want to send">${escapeHtml(flow[key])}</textarea></label><p>${note}</p>`;
+    }
+    element("inspector").innerHTML = `<h2 class="font-semibold text-slate-900">${title}</h2>${fields}`;
+  }
 
   function markEdited() {
     if (dirty) return;
@@ -25,6 +74,18 @@
   function renderCanvas() {
     const choices = choicesFor(plan);
     element("canvas-name").value = plan.name;
+    const campaign = Boolean(plan.campaign);
+    element("canvas").classList.toggle("hidden", campaign);
+    element("campaign-editor").classList.toggle("hidden", !campaign);
+    element("ai-draft").classList.toggle("hidden", campaign);
+    element("add-trigger").classList.toggle("hidden", campaign);
+    element("manage-kits").classList.toggle("hidden", campaign);
+    if (campaign) {
+      element("canvas").replaceChildren();
+      renderCampaignGraph();
+      renderCampaignInspector();
+      return;
+    }
     element("add-trigger").disabled = plan.rules.length >= 5;
     element("canvas").innerHTML = plan.rules.map((rule, i) => {
       const mode = rule.button ? "button" : rule.any_message ? "any" : "terms";
@@ -112,6 +173,9 @@
   }
 
   function renderRules(plan) {
+    if (plan.campaign) return `<p><strong>${escapeHtml(plan.campaign.label)}</strong> · ${escapeHtml(plan.campaign.template)}</p>
+      ${["yes", "no", "stop"].map(key => `<p><strong>${key.toUpperCase()}</strong> · ${escapeHtml(plan.campaign[key] || "No reply")}</p>`).join("")}
+      <p><strong>Anything else</strong> · ${escapeHtml(flowModes[plan.campaign.fallback])}</p>`;
     return plan.rules.map(rule => {
       const picked = plan.rules.flatMap(item => item.actions.flatMap(action => action.buttons || [])).find(button => button.key === rule.button);
       const trigger = rule.button ? `Customer taps ${picked?.title || rule.button}`
@@ -150,6 +214,7 @@
       return button;
     }));
     element("new").disabled = working;
+    element("new-campaign").disabled = working;
     element("canvas-fields").disabled = working;
     element("generate").disabled = working || dirty;
     element("test-form").querySelector("button").disabled = working || dirty;
@@ -159,6 +224,7 @@
     element("generate").textContent = selected ? "Revise draft" : "Create draft";
     if (selected) {
       const isCurrent = selected.enabled && selected.revision === selected.approved_revision;
+      const campaign = Boolean(selected.draft.campaign);
       element("title").textContent = selected.draft.name;
       element("state").textContent = dirty ? "Unsaved card changes" : stateLabel(selected);
       const choice = element("choice");
@@ -166,15 +232,18 @@
       const options = new Map(selected.draft.rules.flatMap(rule => rule.actions.flatMap(action => action.buttons || [])).map(button => [button.key, button.title]));
       choice.replaceChildren(new Option("Test a text message", ""), ...[...options].map(([key, title]) => new Option(title, key)));
       choice.value = options.has(previousChoice) ? previousChoice : "";
-      element("choice-wrap").classList.toggle("hidden", !options.size);
+      element("choice-wrap").classList.toggle("hidden", campaign || !options.size);
+      element("test-form").querySelectorAll("[data-rule-test]").forEach(field => field.classList.toggle("hidden", campaign));
       element("active-rules").classList.toggle("hidden", !selected.approved || selected.revision === selected.approved_revision);
       element("approved-content").innerHTML = selected.approved ? renderRules(selected.approved) : "";
       element("approve").disabled = working || dirty || !ownerState.connected || isCurrent;
       element("approve").textContent = isCurrent ? "Approved & active" : "Approve & activate";
       element("pause").classList.toggle("hidden", !selected.enabled);
       element("pause").disabled = working;
+      element("launch").classList.toggle("hidden", !campaign);
+      element("launch").disabled = working || dirty || !isCurrent;
       element("connection").textContent = ownerState.connected
-        ? "The first matching rule runs. If more than one automation matches, the oldest one runs."
+        ? campaign ? "Activate the draft, then use it in a campaign to connect the replies." : "The first matching rule runs. If more than one automation matches, the oldest one runs."
         : "Connect WhatsApp in Settings to activate. You can draft and test now.";
     }
     element("history").innerHTML = ownerState.runs.map(run => {
@@ -185,9 +254,12 @@
     }).join("") || "No live runs yet.";
   }
 
-  function choose(id) {
+  function choose(id, campaign = false) {
     ownerState.selected = id;
-    plan = lookup() ? structuredClone(lookup().draft) : { name: "", rules: [emptyRule()] };
+    plan = lookup() ? structuredClone(lookup().draft) : campaign ? {
+      name: "", rules: [], campaign: { template: "", language: "", label: "", yes: "", no: "", stop: "", fallback: "ai", goal: "" },
+    } : { name: "", rules: [emptyRule()] };
+    selectedNode = "opening";
     dirty = false;
     element("instruction").value = "";
     element("test-form").reset();
@@ -223,7 +295,7 @@
     const token = state.token;
     if (!id) return;
     if (ownerState.userId !== id) {
-      Object.assign(ownerState, { userId: id, workflows: [], selected: null, connected: false, runs: [], kits: [] });
+      Object.assign(ownerState, { userId: id, workflows: [], selected: null, connected: false, runs: [], kits: [], templates: [] });
       choose(null);
     }
     const version = ++loadVersion;
@@ -233,6 +305,7 @@
       Object.assign(ownerState, { workflows: data.workflows, runs: data.runs, connected: data.connected, kits: data.kits || [] });
       renderCanvas();
       render();
+      if (ownerState.connected) loadFlowTemplates().catch(() => {});
     } catch (error) {
       if (token === state.token) element("notice").textContent = error.message;
     }
@@ -243,6 +316,50 @@
     choose(null);
     element("canvas-name").focus();
   });
+  element("new-campaign").addEventListener("click", () => {
+    if (dirty && !confirm("Discard unsaved card changes?")) return;
+    choose(null, true);
+    element("canvas-name").focus();
+  });
+
+  async function loadFlowTemplates() {
+    const token = state.token;
+    const { templates } = await apiFetch("/api/templates");
+    if (token !== state.token) return;
+    ownerState.templates = (templates || []).filter(template => template.status === "APPROVED");
+    if (plan?.campaign && selectedNode === "opening") renderCampaignInspector();
+  }
+
+  element("graph").addEventListener("click", event => {
+    const card = event.target.closest("[data-flow-node]");
+    if (!card) return;
+    selectedNode = card.dataset.flowNode;
+    for (const button of element("graph").querySelectorAll("[data-flow-node]")) {
+      button.setAttribute("aria-pressed", String(button === card));
+    }
+    renderCampaignInspector();
+    const field = element("inspector").querySelector("input, select, textarea");
+    field?.focus({ preventScroll: true });
+    if (mobileWorkspace.matches) element("inspector").scrollIntoView({ block: "nearest" });
+  });
+  element("inspector").addEventListener("click", event => {
+    if (event.target.closest("[data-sync-flow-templates]")) {
+      loadFlowTemplates().catch(error => { element("notice").textContent = error.message; });
+    }
+  });
+  element("inspector").addEventListener("input", event => {
+    const { campaignField } = event.target.dataset;
+    if (!campaignField) return;
+    if (campaignField === "opening") {
+      [plan.campaign.template, plan.campaign.language] = event.target.value.split("|");
+    } else {
+      plan.campaign[campaignField] = event.target.value;
+    }
+    markEdited();
+    renderCampaignGraph();
+    if (campaignField === "fallback") renderCampaignInspector();
+  });
+  element("launch").addEventListener("click", () => window.openWorkflowCampaign(lookup()));
   element("canvas-name").addEventListener("input", event => {
     plan.name = event.target.value;
     markEdited();
@@ -398,11 +515,16 @@
       element("notice").textContent = "";
       element("test-result").textContent = "Testing…";
       try {
-        const { match } = await request("workflow_test", {
+        const { match, campaign } = await request("workflow_test", {
           id, revision, sample: element("sample").value, date: element("date").value,
           firstInbound: element("first-message").checked, sampleTags: element("sample-tags").value, pickedButton: element("choice").value,
         });
         if (!current()) return;
+        if (campaign) {
+          const route = campaign.branch === "other" ? flowModes[campaign.fallback] : branchNames[campaign.branch];
+          element("test-result").textContent = campaign.reply ? `${route} → ${campaign.reply}` : route;
+          return;
+        }
         element("test-result").innerHTML = match
           ? `<p class="mb-1 font-medium">This draft would run these actions</p>${renderActions(match.actions)}`
           : "This message would not trigger the draft.";

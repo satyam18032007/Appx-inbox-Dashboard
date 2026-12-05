@@ -495,7 +495,7 @@ async function takeWhatsAppThread(user, phone) {
   return data;
 }
 
-async function sendOwnerAlert({ user, message }) {
+async function sendOwnerAlert({ user, message, smsOnly = false }) {
   const alertPhone = normalizePhone(user.owner_alert_phone || "");
   if (!alertPhone) return false;
   let accepted = false;
@@ -511,7 +511,7 @@ async function sendOwnerAlert({ user, message }) {
     } catch {}
   }
 
-  if (user.whatsapp_token && user.phone_number_id) {
+  if (!smsOnly && user.whatsapp_token && user.phone_number_id) {
     try {
       const id = await sendMetaWhatsApp({ user, toPhone: alertPhone, text: message, mode: "reply" });
       accepted = Boolean(id) || accepted;

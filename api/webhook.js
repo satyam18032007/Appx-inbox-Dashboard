@@ -1,5 +1,6 @@
 const crypto = require("node:crypto");
 const { runApprovedAutomation } = require("../lib/automation");
+const { respondToCampaignWorkflow } = require("../lib/campaign-workflow");
 const { getSupabase, isBetaExpired, normalizePhone, downloadMetaMediaBase64, sendMetaWhatsApp, sendOwnerAlert, getGeminiApiKey, runGeminiSalesAgent, ASSET_BUCKET, selectAssetKit, matchCoachingSubject, COACHING_TEST_MARKER, COACHING_TEST_USED, CAMPAIGN_FOLLOW_UP_MARKER, CAMPAIGN_FEATURES, CAMPAIGN_SUBJECT_QUESTION } = require("./_lib");
 
 function isAutomatedReply(text) {
@@ -340,6 +341,18 @@ module.exports = async (req, res) => {
             processed++;
 
             if (isBetaExpired(user)) continue;
+
+            if (!automated && (confirmOptOut || (!optedOut && ["text", "button", "interactive"].includes(mtype)))) {
+              try {
+                if (await respondToCampaignWorkflow(sb, user, lead, waId, text, {
+                  contextId: msg.context?.id, timestamp: msg.timestamp, optedOut, confirmOptOut,
+                  eligible: !existing || lead !== existing,
+                })) continue;
+              } catch (error) {
+                console.error("Campaign reply routing failed:", error.code || error.name);
+                if (!optedOut) continue;
+              }
+            }
 
             if (confirmOptOut) {
               const confirmation = "Okay, you've been unsubscribed. We won't send you any more WhatsApp messages. Thank you.";
