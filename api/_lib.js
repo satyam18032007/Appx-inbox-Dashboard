@@ -29,11 +29,20 @@ function normalizePhone(phone) {
   return digits;
 }
 
-const SESSION_SECONDS = 86400;
+const LEGACY_SESSION_SECONDS = 86400;
+const SESSION_SECONDS = 30 * LEGACY_SESSION_SECONDS;
+
+function createSessionToken() {
+  return `v2.${crypto.randomBytes(32).toString("hex")}`;
+}
+
+function sessionLifetime(token) {
+  return token.startsWith("v2.") ? SESSION_SECONDS : LEGACY_SESSION_SECONDS;
+}
 
 function getAuthToken(req) {
   const cookie = req.headers.cookie || "";
-  return cookie.match(/(?:^|;\s*)__Host-appx_session=([a-f0-9]{64})(?:;|$)/)?.[1] || "";
+  return cookie.match(/(?:^|;\s*)__Host-appx_session=((?:v2\.)?[a-f0-9]{64})(?:;|$)/)?.[1] || "";
 }
 
 function sessionDigest(token) {
@@ -41,7 +50,7 @@ function sessionDigest(token) {
 }
 
 function setSessionCookie(res, token = "") {
-  res.setHeader("Set-Cookie", `__Host-appx_session=${token}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${token ? SESSION_SECONDS : 0}`);
+  res.setHeader("Set-Cookie", `__Host-appx_session=${token}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${token ? sessionLifetime(token) : 0}`);
 }
 
 function sameOrigin(req) {
@@ -75,7 +84,7 @@ async function requireUser(req, res, scope) {
   }
   const sb = getSupabase();
   const { data: session, error: sErr } = await sb.from("sessions").select("user_id").eq("token", sessionDigest(token))
-    .gt("created_at", new Date(Date.now() - SESSION_SECONDS * 1000).toISOString()).maybeSingle();
+    .gt("created_at", new Date(Date.now() - sessionLifetime(token) * 1000).toISOString()).maybeSingle();
   if (sErr) {
     res.status(503).json({ error: "Session check is temporarily unavailable. Please retry." });
     return null;
@@ -839,6 +848,7 @@ module.exports = {
   verifyPassword,
   normalizePhone,
   getAuthToken,
+  createSessionToken,
   sessionDigest,
   setSessionCookie,
   sameOrigin,

@@ -46,12 +46,13 @@
       </div>
 
       <div class="p-6 space-y-4">
-        <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-lg text-sm font-medium" id="auth-mode-tabs">
+        <p id="auth-restore-status" class="py-3 text-center text-sm text-slate-600" role="status">Opening your workspace…</p>
+        <div class="hidden grid grid-cols-2 bg-slate-100 p-1 rounded-lg text-sm font-medium" id="auth-mode-tabs">
           <button type="button" data-auth-mode="login" aria-pressed="true" class="auth-mode-btn py-1.5 rounded-md bg-white text-slate-900 shadow-sm">Sign In</button>
           <button type="button" data-auth-mode="register" aria-pressed="false" class="auth-mode-btn py-1.5 rounded-md text-slate-600">Create Account</button>
         </div>
 
-        <form id="auth-form" class="space-y-3 text-sm">
+        <form id="auth-form" class="hidden space-y-3 text-sm">
           <div id="auth-name-wrap" class="hidden">
             <label class="block text-xs font-medium text-slate-600 mb-1">Business or Workspace Name</label>
             <input name="name" placeholder="Your business name" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
@@ -915,6 +916,16 @@
     const signupRequested = authQuery.get("signup") === "1" && !inviteCode;
     const workspaceId = signupRequested ? null : authQuery.get("workspace");
 
+    function initialWorkspaceTab() {
+      return authQuery.get("view") === "inbox" ? "chat" : state.user.workspace_preferences?.home || "chat";
+    }
+
+    function setSessionRestoring(restoring) {
+      document.getElementById("auth-restore-status").classList.toggle("hidden", !restoring);
+      document.getElementById("auth-mode-tabs").classList.toggle("hidden", restoring);
+      document.getElementById("auth-form").classList.toggle("hidden", restoring);
+    }
+
     function switchWorkspace(id) {
       const url = new URL(location.href);
       url.hash = "";
@@ -987,6 +998,7 @@
     }
 
     function signOutLocal() {
+      setSessionRestoring(false);
       setWorkspaceMenu(false);
       setMobileThread(false);
       document.getElementById("ai-onboard-dialog").close();
@@ -1748,6 +1760,10 @@
 
     function switchTab(tab, destination = "") {
       if (mobileWorkspace.matches) setMobileThread(false);
+      const url = new URL(location.href);
+      if (tab === "chat") url.searchParams.set("view", "inbox");
+      else url.searchParams.delete("view");
+      if (url.href !== location.href) history.replaceState(history.state, "", url);
       state.activeTab = tab;
       ["chat", "dashboard", "sheet", "ai", "automations"].forEach(t => document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab));
       document.querySelectorAll(".nav-tab").forEach(btn => {
@@ -2275,7 +2291,7 @@
           try { localStorage.setItem("appx_signed_in", state.token); } catch (ex) {}
           if (await acceptTeamInvite()) return;
           await refreshData();
-          switchTab(state.user.workspace_preferences?.home || "chat");
+          switchTab(initialWorkspaceTab());
           if (!mobileWorkspace.matches && state.leads.length) await openChatThread(state.leads[0].id);
           loadMetaTemplates(true);
           if (mode === "register" && !state.user.team_role) openAiOnboarding(true);
@@ -2345,7 +2361,18 @@ Regards,
         renderTemplateValues(e.target);
       });
 
-      document.getElementById("btn-sign-out").addEventListener("click", async () => { try { await apiFetch("/api/auth?action=logout", { method: "POST" }); } catch (e) {} signOutLocal(); });
+      document.getElementById("btn-sign-out").addEventListener("click", async e => {
+        const button = e.currentTarget;
+        button.disabled = true;
+        try {
+          await apiFetch("/api/auth?action=logout", { method: "POST" });
+          signOutLocal();
+        } catch (error) {
+          showToast(error.message);
+        } finally {
+          button.disabled = false;
+        }
+      });
       document.getElementById("btn-beta-feedback").addEventListener("click", () => openModal("modal-beta-feedback"));
       document.getElementById("form-beta-feedback").addEventListener("submit", async event => {
         event.preventDefault();
@@ -2991,6 +3018,7 @@ Regards,
       try { localStorage.removeItem("appx_vercel_token"); } catch {}
       scheduleInboxRefresh();
       if (signupRequested) {
+        setSessionRestoring(false);
         document.getElementById("auth-existing-workspace").classList.remove("hidden");
         document.querySelector('[data-auth-mode="register"]').click();
         return;
@@ -3000,7 +3028,7 @@ Regards,
       if (await acceptTeamInvite()) return;
       try {
         await refreshData();
-        switchTab(state.user.workspace_preferences?.home || "chat");
+        switchTab(initialWorkspaceTab());
         if (location.hash === "#access-revoked") {
           history.replaceState(null, "", location.pathname + location.search);
           showToast("Your team access ended. You are in your own workspace.");
@@ -3008,7 +3036,7 @@ Regards,
         if (!mobileWorkspace.matches && state.leads.length) await openChatThread(state.leads[0].id);
         loadMetaTemplates(true);
       } catch (e) {
-        if (state.token) showToast("Could not finish loading AppX. Retrying your session.");
+        if (state.token) document.getElementById("auth-restore-status").textContent = "Could not check your session. Retrying…";
       }
     }
 

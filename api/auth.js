@@ -1,5 +1,5 @@
 const crypto = require("crypto");
-const { getSupabase, hashPassword, verifyPassword, requireUser, getAuthToken, sessionDigest, setSessionCookie, sameOrigin, sanitizeUser } = require("./_lib");
+const { getSupabase, hashPassword, verifyPassword, requireUser, getAuthToken, createSessionToken, sessionDigest, setSessionCookie, sameOrigin, sanitizeUser } = require("./_lib");
 
 module.exports = async (req, res) => {
   try {
@@ -101,7 +101,7 @@ module.exports = async (req, res) => {
         throw cErr;
       }
 
-      const token = crypto.randomBytes(32).toString("hex");
+      const token = createSessionToken();
       const { error: sessionError } = await sb.from("sessions").insert({ token: sessionDigest(token), user_id: created.id });
       if (sessionError) throw sessionError;
       setSessionCookie(res, token);
@@ -119,7 +119,7 @@ module.exports = async (req, res) => {
         return res.status(401).json({ error: "Invalid email or password." });
       }
 
-      const token = crypto.randomBytes(32).toString("hex");
+      const token = createSessionToken();
       const { error: sessionError } = await sb.from("sessions").insert({ token: sessionDigest(token), user_id: user.id });
       if (sessionError) throw sessionError;
       setSessionCookie(res, token);
