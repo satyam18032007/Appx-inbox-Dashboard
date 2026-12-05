@@ -144,4 +144,7 @@
     payment.reset();
     if (upgrade) { upgrade.pending = pending; renderPlans(); }
   });
+  if (["profile","support","upgrade"].includes(state.activeTab) && state.user) {
+    window.loadAccountTools(state.activeTab);
+  }
 })();
