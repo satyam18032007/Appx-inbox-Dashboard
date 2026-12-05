@@ -981,6 +981,7 @@
     }
 
     let aiSettingsRevision = 0;
+    let leadStateRevision = 0;
     let aiDraft = null;
     let aiOnboarding = null;
 
@@ -1365,11 +1366,12 @@
     async function refreshData() {
       const token = state.token;
       const revision = aiSettingsRevision;
+      const leadRevision = leadStateRevision;
       const sentDate = document.getElementById("campaign-send-date").value;
       const dateQuery = sentDate ? "&sent_date=" + encodeURIComponent(sentDate) : "";
       const [{ user }, { leads, campaignSent, campaignDelivery }] = await Promise.all([apiFetch("/api/auth"), apiFetch("/api/leads?summary=1" + dateQuery)]);
       if (sentDate !== document.getElementById("campaign-send-date").value) return;
-      if (token !== state.token || revision !== aiSettingsRevision) return;
+      if (token !== state.token || revision !== aiSettingsRevision || leadRevision !== leadStateRevision) return;
       document.getElementById("kpi-sent").textContent = campaignSent == null ? "" : `${campaignSent} WhatsApp template attempts recorded`;
       document.getElementById("kpi-delivery").textContent = campaignDelivery
         ? `Latest per lead: ${campaignDelivery.delivered} delivered/read · ${campaignDelivery.pending} pending · ${campaignDelivery.failed} failed`
@@ -2385,6 +2387,7 @@ Regards,
       document.getElementById("chat-ai-toggle").addEventListener("click", async event => {
         const lead = state.leads.find(item => item.id === state.activeLeadId);
         if (!lead) return;
+        const token = state.token;
         const button = event.currentTarget;
         button.disabled = true;
         try {
@@ -2392,10 +2395,12 @@ Regards,
           const { lead: updated } = await apiFetch(`/api/leads?id=${lead.id}${action}`, {
             method: "PATCH", body: JSON.stringify({ ai_paused: !lead.ai_paused }),
           });
+          if (token !== state.token) return;
+          leadStateRevision++;
+          state.leads = state.leads.map(item => item.id === updated.id ? { ...item, ...updated } : item);
           if (state.activeLeadId === lead.id) {
-            Object.assign(lead, updated);
             document.getElementById("det-ai-paused").checked = Boolean(updated.ai_paused);
-            refreshReplyWindow(lead);
+            refreshReplyWindow(updated);
           }
         } catch (error) {
           showToast(error.message);
