@@ -361,7 +361,10 @@ module.exports = async (req, res) => {
 
             if (!automated && ["text", "button", "interactive"].includes(mtype)) {
               try {
-                if (await runApprovedAutomation(sb, user, lead, waId, text)) continue;
+                if (await runApprovedAutomation(sb, user, lead, waId, text, {
+                  choiceId: mtype === "interactive" ? msg.interactive?.button_reply?.id : undefined,
+                  originMessageId: msg.context?.id,
+                })) continue;
               } catch (error) {
                 console.error("Automation lookup failed", { messageId: waId, code: error.code });
               }

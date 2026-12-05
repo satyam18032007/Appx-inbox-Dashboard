@@ -31,6 +31,8 @@ Apply `automation_schema.sql` before deploying **Automations**. Owners can descr
 
 Apply `inbox_ai_schema.sql` for Inbox AI drafts, reply language and conversation limits, plus first-message and contact-tag workflow rules. Workspace owners and operators can draft a reply or pause and resume AI from the conversation.
 
+The product landing page is at `/` and the workspace is at `/app`. From **Automations**, owners can draft a WhatsApp reply-button menu, test each choice, and activate the approved version. Button replies are scoped to the active workflow version and the original conversation.
+
 ## Step 2: Deploy to Vercel (2 Minutes, One-Time)
 1. Upload this folder (`appx_inbox_vercel`) to a new GitHub repository.
 2. Go to **https://vercel.com** → **Add New → Project** → Import your GitHub repo.

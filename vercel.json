@@ -17,6 +17,7 @@
     }
   ],
   "rewrites": [
+    { "source": "/app", "destination": "/app.html" },
     {
       "source": "/webhook/:user_id",
       "destination": "/api/webhook?user_id=:user_id"

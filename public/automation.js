@@ -10,6 +10,10 @@
   function renderActions(actions) {
     return `<ol class="list-decimal space-y-1 pl-5">${actions.map(action => {
       if (action.type === "reply") return `<li><strong>Reply:</strong> <span class="whitespace-pre-wrap">${escapeHtml(action.text)}</span></li>`;
+      if (action.type === "buttons") {
+        return `<li><strong>Send a menu:</strong> ${escapeHtml(action.text)}
+          <div class="mt-1 flex flex-wrap gap-1.5">${action.buttons.map(button => `<span class="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs text-indigo-700">${escapeHtml(button.title)}</span>`).join("")}</div></li>`;
+      }
       if (action.type === "brochure") return `<li><strong>Share brochure:</strong> ${escapeHtml(action.name)}${action.asset?.text ? ` <span class="whitespace-pre-wrap">${escapeHtml(action.asset.text)}</span>` : ""}</li>`;
       if (action.type === "status") return `<li><strong>Set lead status:</strong> ${escapeHtml(action.status)}</li>`;
       if (action.type === "add_tag" || action.type === "remove_tag") {
@@ -21,7 +25,9 @@
 
   function renderRules(plan) {
     return plan.rules.map(rule => {
-      const trigger = rule.any_message ? "Any eligible inbound message" : `Message matches any of ${rule.terms.join(", ")}`;
+      const picked = plan.rules.flatMap(item => item.actions.flatMap(action => action.buttons || [])).find(button => button.key === rule.button);
+      const trigger = rule.button ? `Customer taps ${picked?.title || rule.button}`
+        : rule.any_message ? "Any eligible inbound message" : `Message matches any of ${rule.terms.join(", ")}`;
       const timing = rule.days.length ? ` · ${rule.days.join(", ")} (IST)` : "";
       const conditions = [rule.first_inbound ? "First customer message only" : "", rule.requires_tag ? `Requires tag: ${rule.requires_tag}` : ""].filter(Boolean);
       return `<div class="break-words rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
@@ -59,6 +65,7 @@
     element("generate").disabled = working;
     element("test-form").querySelector("button").disabled = working;
     element("review").classList.toggle("hidden", !selected);
+    element("recipes").classList.toggle("hidden", Boolean(selected));
     element("instruction-label").textContent = selected ? "What should change?" : "What should happen?";
     element("generate").textContent = selected ? "Revise draft" : "Create draft";
     if (selected) {
@@ -66,6 +73,12 @@
       element("title").textContent = selected.draft.name;
       element("state").textContent = stateLabel(selected);
       element("rules").innerHTML = renderRules(selected.draft);
+      const choice = element("choice");
+      const previousChoice = choice.value;
+      const options = new Map(selected.draft.rules.flatMap(rule => rule.actions.flatMap(action => action.buttons || [])).map(button => [button.key, button.title]));
+      choice.replaceChildren(new Option("Test a text message", ""), ...[...options].map(([key, title]) => new Option(title, key)));
+      choice.value = options.has(previousChoice) ? previousChoice : "";
+      element("choice-wrap").classList.toggle("hidden", !options.size);
       element("active-rules").classList.toggle("hidden", !selected.approved || selected.revision === selected.approved_revision);
       element("approved-content").innerHTML = selected.approved ? renderRules(selected.approved) : "";
       element("approve").disabled = working || !ownerState.connected || isCurrent;
@@ -137,6 +150,15 @@
     choose(null);
     element("instruction").focus();
   });
+  element("recipes").addEventListener("click", event => {
+    const recipe = event.target.closest("[data-automation-recipe]")?.dataset.automationRecipe;
+    if (!recipe) return;
+    const input = element("instruction");
+    input.value = recipe === "menu"
+      ? 'When a customer says “help” or “support”, send “What can we help you with?” with two buttons: “Order help” and “Talk to team”. On “Order help”, reply “Please share your order number” and flag the chat for the team. On “Talk to team”, reply “I’ll bring our team in” and hand off.'
+      : 'On the first inbound WhatsApp message from a customer, reply “Thanks for reaching out! What can we help you with?” and add the tag “new inquiry”.';
+    input.focus();
+  });
   element("list").addEventListener("click", event => {
     const button = event.target.closest("[data-workflow-id]");
     if (button && !working) choose(button.dataset.workflowId);
@@ -168,7 +190,7 @@
       try {
         const { match } = await request("workflow_test", {
           id, revision, sample: element("sample").value, date: element("date").value,
-          firstInbound: element("first-message").checked, sampleTags: element("sample-tags").value,
+          firstInbound: element("first-message").checked, sampleTags: element("sample-tags").value, pickedButton: element("choice").value,
         });
         if (!current()) return;
         element("test-result").innerHTML = match

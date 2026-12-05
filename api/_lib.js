@@ -264,6 +264,7 @@ async function sendMetaWhatsApp({
   templateParams = [],
   templateHeader = null,
   templateButtons = [],
+  replyButtons = [],
   mediaUrl = "",
   mediaType = "document",
   audioMediaId = "",
@@ -296,6 +297,13 @@ async function sendMetaWhatsApp({
     components.push(...templateButtons);
     if (components.length) tpl.components = components;
     payload = { messaging_product: "whatsapp", to: toPhone, type: "template", template: tpl };
+  } else if (mode === "buttons") {
+    payload = {
+      messaging_product: "whatsapp", recipient_type: "individual", to: toPhone, type: "interactive",
+      interactive: { type: "button", body: { text }, action: {
+        buttons: replyButtons.map(button => ({ type: "reply", reply: { id: button.id, title: button.title } })),
+      } },
+    };
   } else if (mode === "voice" && audioMediaId) {
     payload = { messaging_product: "whatsapp", to: toPhone, type: "audio", audio: { id: audioMediaId, voice: true } };
   } else if (mode === "document" && documentMediaId) {
