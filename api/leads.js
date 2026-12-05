@@ -21,6 +21,23 @@ module.exports = async (req, res) => {
     const user = await requireUser(req, res, "leads");
     if (!user) return;
     const sb = getSupabase();
+    if (req.method === "POST" && req.query.action === "audience_review") {
+      const { phones, skipContacted } = req.body || {};
+      if (!Array.isArray(phones) || phones.length > 100 || !phones.every(p => typeof p === "string" && /^[1-9]\d{9,14}$/.test(p))) return res.status(400).json({error:"Invalid recipient list."});
+      const {data, error} = await sb.from("leads").select("id,phone,reply_type").eq("user_id",user.id).in("phone",phones);
+      if (error) throw error;
+      const contacted = [];
+      if (skipContacted) {
+        for (let i = 0; i < data.length; i += 10) {
+          await Promise.all(data.slice(i,i+10).map(async lead => {
+            const result = await sb.from("messages").select("id").eq("user_id",user.id).eq("lead_id",lead.id).eq("direction","outgoing").neq("wa_message_id","").limit(1);
+            if (result.error) throw result.error;
+            if (result.data.length) contacted.push(lead.phone);
+          }));
+        }
+      }
+      return res.json({opted:data.filter(l=>l.reply_type==="Opted out").map(l=>l.phone),contacted});
+    }
 
     if (req.method === "GET" && ["campaign_analytics", "campaign_inbox"].includes(req.query.action)) {
       const { campaign = null, day = null } = req.query;

@@ -35,6 +35,7 @@
   </style>
   <link rel="stylesheet" href="/workspace.css" />
   <script src="/keyboard.js" defer></script>
+  <script src="/campaign-audience.js"></script>
   <script src="/automation.js" defer></script>
   <script src="/vendor/opus-recorder/recorder.min.js" defer></script>
 </head>
@@ -98,15 +99,15 @@
         <p>Workspace</p>
         <button type="button" data-tab="dashboard" class="nav-tab workspace-link" aria-current="page"><span aria-hidden="true">◫</span>Dashboard</button>
         <button type="button" data-tab="chat" class="nav-tab workspace-link"><span aria-hidden="true">▤</span>Inbox<span id="nav-unread-badge" class="menu-badge hidden">0</span></button>
-        <button type="button" data-tab="sheet" class="nav-tab workspace-link"><span aria-hidden="true">▦</span>Excel Sheet</button>
+        <button type="button" data-tab="sheet" class="nav-tab workspace-link"><span aria-hidden="true">▦</span>Contacts</button>
         <button type="button" data-owner-menu data-tab="ai" class="nav-tab workspace-link"><span aria-hidden="true">✦</span>AI Agent<span id="nav-ai-dot" class="ml-auto w-1.5 h-1.5 rounded-full bg-slate-400" aria-hidden="true"></span></button>
         <button type="button" data-owner-menu data-tab="automations" class="nav-tab workspace-link"><span aria-hidden="true">⟲</span>Automations</button>
+        <button id="btn-bulk-open" data-owner-menu type="button" class="workspace-link"><span aria-hidden="true">↗</span>Bulk Sender</button>
+        <button id="btn-tpl-studio" data-owner-menu type="button" class="workspace-link"><span aria-hidden="true">▤</span>Meta Templates</button>
         <details id="campaign-nav" class="workspace-group">
           <summary class="workspace-link"><span aria-hidden="true">▧</span>Campaigns<span id="campaign-nav-count" class="campaign-nav-count" aria-label="Named campaigns"></span></summary>
           <div class="workspace-submenu">
-            <button id="btn-tpl-studio" data-owner-menu type="button" class="workspace-link">Templates</button>
-            <button id="btn-bulk-open" data-owner-menu type="button" class="workspace-link">Bulk CSV</button>
-            <button id="btn-single-open" data-owner-menu type="button" class="workspace-link">Send to one number</button>
+            <button id="btn-single-open" data-owner-menu type="button" class="workspace-link">+ New campaign</button>
             <button id="btn-scheduled-open" data-owner-menu type="button" class="workspace-link">Scheduled campaigns</button>
             <div id="campaign-nav-list" class="campaign-nav-list" aria-label="Campaign reports"></div>
           </div>
@@ -388,7 +389,7 @@
         <div class="lg:col-span-12 bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col">
           <div class="flex items-center justify-between mb-3">
             <div><h2 class="text-base font-semibold text-slate-900">Follow-up &amp; Demo Queue</h2><p class="text-xs text-slate-500">Leads waiting for demo, follow-up, or unread reply</p></div>
-            <button id="btn-go-sheet" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">Open Excel Sheet →</button>
+            <button id="btn-go-sheet" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">Open Contacts →</button>
           </div>
           <div id="followup-queue" class="divide-y divide-slate-100 overflow-y-auto max-h-64 pr-1"></div>
         </div>
@@ -410,8 +411,9 @@
     <!-- VIEW 3: EXCEL SHEET -->
     <section id="view-sheet" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-4">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div><h1 class="text-xl font-bold text-slate-900">Excel-Style Lead &amp; Response Sheet</h1><p class="text-sm text-slate-500">Edit any cell inline. Download a formatted `.xlsx` workbook anytime.</p></div>
+        <div><h1 class="text-xl font-bold text-slate-900">Contacts</h1><p class="text-sm text-slate-500">Edit any cell inline. Download a formatted `.xlsx` workbook anytime.</p></div>
         <div class="flex flex-wrap items-center gap-2">
+          <select id="contact-type" aria-label="Contact type" class="rounded-lg border p-2 text-sm"><option value="all">All contacts</option><option value="lead">Leads</option><option value="customer">Customers (sold)</option></select>
           <input id="sheet-search" type="text" placeholder="Search name, phone..." class="px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm w-48" />
           <label class="text-sm"><input id="sheet-failed-only" type="checkbox" disabled /> Failed delivery only</label>
           <button id="sheet-download-failed" type="button" disabled class="px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm disabled:opacity-50">Download failed CSV</button>
@@ -711,7 +713,7 @@
           <input name="accent" type="color" class="mt-1 block h-10 w-full rounded-lg border border-slate-300 bg-white p-1" />
         </label>
         <label class="block text-sm text-slate-700">Start page
-          <select name="home" class="mt-1 block h-10 w-full rounded-lg border border-slate-300 bg-white px-2"><option value="chat">Inbox</option><option value="dashboard">Dashboard</option><option value="sheet">Excel Sheet</option></select>
+          <select name="home" class="mt-1 block h-10 w-full rounded-lg border border-slate-300 bg-white px-2"><option value="chat">Inbox</option><option value="dashboard">Dashboard</option><option value="sheet">Contacts</option></select>
         </label>
       </div>
       <label class="block text-sm text-slate-700">Workspace logo
@@ -775,18 +777,25 @@
   <div id="modal-bulk-import" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
     <div class="bg-white rounded-xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 shadow-xl space-y-4">
       <div class="flex items-center justify-between"><h3 id="bulk-dialog-title" class="font-semibold text-slate-900">Import Bulk Campaign CSV</h3><button data-close-modal="modal-bulk-import" aria-label="Close campaigns" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button></div>
-      <p id="bulk-dialog-intro" class="text-xs text-slate-500">Upload CSV with columns <code>name, phone, business_name</code>.</p>
+      <p id="bulk-dialog-intro" class="text-xs text-slate-500">Load your sheet, map the phone column and review recipients.</p>
       <form id="form-bulk-import" class="space-y-3 text-xs">
         <div><label for="bulk-campaign-label" class="block font-medium text-slate-700 mb-1">Campaign Label</label><input id="bulk-campaign-label" name="campaign_name" value="appx (Marketing)" maxlength="100" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /><p class="mt-1 text-slate-500">Use a label such as Diwali Bonus for a separate report. The default label is regular outreach.</p></div>
         <p id="bulk-workflow-label" class="hidden rounded-lg border border-indigo-200 bg-indigo-50 p-2 font-medium text-indigo-800"></p>
         <label class="block space-y-1">
           <span class="font-medium text-slate-700">Recipients</span>
           <select name="recipient_mode" class="block w-full rounded-lg border border-slate-300 bg-white p-2">
-            <option value="csv">Upload CSV</option>
+            <option value="csv">Upload Excel / CSV</option><option value="link">Google Sheets / Excel Online link</option>
             <option value="single">Enter one number</option>
           </select>
         </label>
-        <label id="bulk-csv-recipient" class="block space-y-1"><span class="font-medium text-slate-700">CSV File *</span><input type="file" name="file" accept=".csv" required class="block w-full text-xs text-slate-600" /></label>
+        <label id="bulk-csv-recipient" class="block space-y-1"><span class="font-medium text-slate-700">Excel / CSV file</span><input type="file" name="file" accept=".csv,.xlsx" class="block w-full text-xs text-slate-600" /></label>
+        <div id="bulk-source-review" class="space-y-2 rounded-lg border p-3">
+          <input id="bulk-source-url" aria-label="Spreadsheet link" placeholder="Paste a viewable spreadsheet link" class="hidden w-full rounded border p-2" />
+          <button id="bulk-fetch" type="button" class="workflow-control">Load latest rows</button>
+          <div id="bulk-mapping" class="space-y-2"></div>
+          <label><input id="bulk-skip-contacted" type="checkbox" /> Skip previously contacted numbers</label>
+          <button id="bulk-review" type="button" class="workflow-control">Review recipients</button>
+          <p id="bulk-counts" role="status"></p></div>
         <label id="bulk-single-recipient" class="hidden space-y-1"><span class="font-medium text-slate-700">WhatsApp number *</span><input name="single_phone" type="tel" autocomplete="tel" placeholder="+91 98765 43210" disabled class="block w-full rounded-lg border border-slate-300 p-2" /></label>
         <label class="flex items-center gap-2 pt-1 cursor-pointer">
           <input id="bulk-send-toggle" type="checkbox" name="send_template" class="rounded border-slate-300 text-indigo-600" />
@@ -2183,14 +2192,15 @@
       const dueOnly = document.getElementById("sheet-due").checked;
       const sort = document.getElementById("sheet-sort").value;
       const failedOnly = document.getElementById("sheet-failed-only").checked;
-      const filtered = state.leads.filter(l => (!failedOnly || l.campaign_delivery === "failed") && (!dueOnly || followupDue(l)) && (stFilter === "All" || l.status === stFilter) && (!q || l.name.toLowerCase().includes(q) || l.phone.includes(q) || (l.business_name || "").toLowerCase().includes(q)));
+      const contactType = document.getElementById("contact-type").value;
+      const filtered = state.leads.filter(l => (contactType === "all" || (l.status === "Sold") === (contactType === "customer")) && (!failedOnly || l.campaign_delivery === "failed") && (!dueOnly || followupDue(l)) && (stFilter === "All" || l.status === stFilter) && (!q || l.name.toLowerCase().includes(q) || l.phone.includes(q) || (l.business_name || "").toLowerCase().includes(q)));
       if (sort === "value") filtered.sort((a, b) => Number(b.deal_value || 0) - Number(a.deal_value || 0));
       if (sort === "name") filtered.sort((a, b) => a.name.localeCompare(b.name));
       const opts = ["No Response", "Interested", "Demo Requested", "Demo Booked", "Demo Done", "Follow-up Due", "Sold", "Not Interested"];
       document.getElementById("sheet-tbody").innerHTML = filtered.length
         ? filtered.map(l => `
           <tr class="hover:bg-slate-50" data-lead-id="${l.id}">
-            <td class="py-2 px-3"><div class="font-medium text-slate-900">${escapeHtml(l.name)}</div><div class="text-xs text-slate-500">${escapeHtml(l.business_name)}</div></td>
+            <td class="py-2 px-3"><div class="font-medium text-slate-900">${escapeHtml(l.name)}</div><div class="text-xs text-slate-500">${escapeHtml(l.business_name)}</div><small>${l.ai_paused ? "AI paused" : "AI available"} · ${Date.now() - Date.parse(l.last_incoming_at) < 86400000 ? "Reply window open" : "Template required"}</small><div class="text-xs">Last active · ${l.last_incoming_at ? escapeHtml(new Date(l.last_incoming_at).toLocaleString()) : "—"}</div></td>
             <td class="py-2 px-3 font-mono text-xs">+${escapeHtml(l.phone)}${l.campaign_delivery === "failed" ? '<div class="text-rose-700">Delivery failed</div>' : ""}</td>
             <td class="py-2 px-3"><span class="text-[11px] px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium">${escapeHtml(l.reply_type)}</span></td>
             <td class="py-2 px-3 text-xs text-slate-600 truncate max-w-[180px]">${escapeHtml(l.last_message || "—")}</td>
@@ -2236,7 +2246,7 @@
         if (btn.dataset.tab === tab) btn.setAttribute("aria-current", "page");
         else btn.removeAttribute("aria-current");
       });
-      document.getElementById("workspace-page").textContent = { chat: "Inbox", dashboard: "Dashboard", sheet: "Excel Sheet", ai: "AI Agent", automations: "Automations", campaign: "Campaign report" }[tab];
+      document.getElementById("workspace-page").textContent = { chat: "Inbox", dashboard: "Dashboard", sheet: "Contacts", ai: "AI Agent", automations: "Automations", campaign: "Campaign report" }[tab];
       document.getElementById("workspace-content").scrollTop = 0;
       if (tab === "dashboard") renderDashboard();
       if (tab === "sheet") renderSheet();
@@ -2309,7 +2319,7 @@
       }
     }
 
-    function parseCsvText(text) {
+    function parseCsvText(text, raw = false) {
       const rows = [];
       let row = [];
       let value = "";
@@ -2345,6 +2355,7 @@
       if (quoted) throw new Error("CSV has an unclosed quoted field.");
       row.push(value.trim());
       if (row.some(Boolean)) rows.push(row);
+      if (raw) return rows;
       const headers = (rows.shift() || []).map(header => header.toLowerCase());
       return rows.map(cols => Object.fromEntries(headers.map((header, i) => [header, cols[i] || ""])));
     }
@@ -3193,6 +3204,7 @@ Regards,
         renderDashboardSegment();
         document.querySelector("#pipeline-legend button")?.focus({ preventScroll: true });
       });
+      document.getElementById("contact-type").addEventListener("change", renderSheet);
       document.getElementById("sheet-search").addEventListener("input", renderSheet);
       document.getElementById("sheet-failed-only").addEventListener("change", renderSheet);
       document.getElementById("sheet-download-failed").addEventListener("click", async () => {
@@ -3276,19 +3288,23 @@ Regards,
       const bulkForm = document.getElementById("form-bulk-import");
       const workflowLabel = document.getElementById("bulk-workflow-label");
       const workflowTemplatePicker = document.getElementById("bulk-template-select");
+      const audience = setupCampaignAudience(bulkForm);
       let launchWorkflow = null;
       function updateBulkRecipientMode() {
         const single = bulkForm.elements.recipient_mode.value === "single";
-        document.getElementById("bulk-csv-recipient").classList.toggle("hidden", single);
-        document.getElementById("bulk-csv-recipient").classList.toggle("block", !single);
+        const link = bulkForm.elements.recipient_mode.value === "link";
+        document.getElementById("bulk-source-review").classList.toggle("hidden", single);
+        document.getElementById("bulk-source-url").classList.toggle("hidden", !link);
+        document.getElementById("bulk-csv-recipient").classList.toggle("hidden", single || link);
+        document.getElementById("bulk-csv-recipient").classList.toggle("block", !single && !link);
         document.getElementById("bulk-single-recipient").classList.toggle("hidden", !single);
         document.getElementById("bulk-single-recipient").classList.toggle("block", single);
-        bulkForm.elements.file.disabled = single;
+        bulkForm.elements.file.disabled = single || link;
         bulkForm.elements.single_phone.disabled = !single;
         bulkForm.elements.single_phone.required = single;
         bulkForm.querySelector('button[type="submit"]').textContent = single ? "Send template" : "Import & Run";
         document.getElementById("bulk-dialog-intro").classList.toggle("hidden", single);
-        document.getElementById("bulk-dialog-title").textContent = single ? "Send to one number" : "Import Bulk Campaign CSV";
+        document.getElementById("bulk-dialog-title").textContent = single ? "Send to one number" : "Bulk Sender";
       }
       bulkForm.elements.recipient_mode.addEventListener("change", updateBulkRecipientMode);
       updateBulkRecipientMode();
@@ -3334,7 +3350,7 @@ Regards,
       for (const id of ["btn-bulk-open", "btn-dash-bulk", "btn-sheet-bulk"]) {
         document.getElementById(id).addEventListener("click", () => openCampaignForm("csv"));
       }
-      document.getElementById("btn-single-open").addEventListener("click", () => openCampaignForm("single"));
+      document.getElementById("btn-single-open").addEventListener("click", () => openCampaignForm("csv"));
       document.getElementById("btn-scheduled-open").addEventListener("click", () => {
         bulkForm.classList.add("hidden");
         document.getElementById("bulk-dialog-intro").classList.add("hidden");
@@ -3364,7 +3380,7 @@ Regards,
             }
             rows = [{ phone }];
           } else {
-            rows = parseCsvText(await fd.get("file").text());
+            rows = audience.snapshot();
           }
           if (!rows.length) { showToast("CSV has no rows"); return; }
           const settings = {
@@ -3418,8 +3434,14 @@ Regards,
             updateBulkRecipientMode();
             renderTemplateValues(document.getElementById("bulk-template-select"));
             document.getElementById("bulk-tpl-fields").classList.toggle("hidden", !launchWorkflow);
-            loadCampaignCatalog(true);
+            await loadCampaignCatalog(true);
             await refreshData();
+            const launched = campaignCatalog.find(item => item.name.toLowerCase() === settings.campaign_name.trim().toLowerCase());
+            if (launched) {
+              selectedCampaign = launched.key;
+              closeModal("modal-bulk-import");
+              switchTab("campaign");
+            }
             return;
           }
           res = await sendRows(rows);
