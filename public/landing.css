@@ -27,7 +27,7 @@ nav a:hover, .header-actions > a:not(.button):hover, footer a:hover { color: var
 .hero-grid, .demo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(25px, 5vw, 75px); align-items: center; }
 h1, h2, h3, p { margin: 0; }
 h1, h2, h3 { font-family: Manrope, system-ui, sans-serif; }
-h1 { font-size: clamp(2.8rem, 5.5vw, 5rem); font-weight: 800; line-height: 1.06; letter-spacing: -.07em; }
+h1 { font-size: clamp(2.65rem, 4.8vw, 4.3rem); font-weight: 800; line-height: 1.06; letter-spacing: -.067em; }
 h2 { font-size: clamp(1.9rem, 3.1vw, 3rem); line-height: 1.14; letter-spacing: -.045em; }
 h3 { font-size: 1.05rem; font-weight: 800; }
 .hero-copy > p { margin-top: 20px; max-width: 39ch; color: var(--muted); font-size: clamp(1rem, 1.5vw, 1.19rem); }
