@@ -92,7 +92,6 @@
     }
   };
 
-  byId("profile-brand").addEventListener("click", () => byId("btn-workspace-preferences").click());
   supportTopic.addEventListener("change", supportDraft);
   byId("account-show-passwords").addEventListener("change", event => {
     for (const name of ["currentPassword","newPassword","confirmation"]) password.elements[name].type = event.target.checked ? "text" : "password";

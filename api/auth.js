@@ -67,27 +67,6 @@ module.exports = async (req, res) => {
       return res.json({status:"updated",sessionsRevoked:!sessionError});
     }
 
-    if (action === "workspace_preferences") {
-      const user = await requireUser(req, res, "workspace_preferences");
-      if (!user) return;
-      const { name, accent, home, logo } = req.body || {};
-      const displayName = typeof name === "string" ? name.trim() : "";
-      if (!displayName || displayName.length > 80 || typeof accent !== "string" || !/^#[0-9a-f]{6}$/i.test(accent) ||
-          !["chat", "dashboard", "sheet"].includes(home)) {
-        return res.status(400).json({ error: "Enter a workspace name, a valid brand color and a start page." });
-      }
-      if (typeof logo !== "string" || logo.length > 24000 ||
-          (logo && !/^data:image\/(webp|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(logo))) {
-        return res.status(400).json({ error: "Choose a smaller PNG, JPG or WebP logo." });
-      }
-      const preferences = { ...user.workspace_preferences, name: displayName, accent, home, logo };
-      const { data: updated, error } = await sb.from("users")
-        .update({ workspace_preferences: preferences }).eq("id", user.id).eq("workspace_preferences", JSON.stringify(user.workspace_preferences || {})).select("*").maybeSingle();
-      if (error) throw error;
-      if (!updated) return res.status(409).json({error:"Profile settings changed. Reopen Customize workspace and try again."});
-      return res.status(200).json({ user: sanitizeUser(updated) });
-    }
-
     if (action === "beta_feedback") {
       const user = await requireUser(req, res, "beta_feedback");
       if (!user) return;

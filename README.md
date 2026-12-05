@@ -23,7 +23,7 @@ No MCP is required. You only need **2 free connections**:
 
 Apply `free_beta_schema.sql` after the base schema, followed by `beta_message_quota_schema.sql`. The beta gives each beta workspace an allowance of 500 outgoing messages and counts messages accepted by Meta. AppX reserves a slot before sending and releases it on a definitive rejection. An unconfirmed request holds a slot. Existing non-beta workspaces retain their plan. Product operators can review feedback in the Supabase `beta_feedback` table.
 
-Apply `workspace_preferences_schema.sql` before deploying the customizable workspace. Workspace owners can set the workspace name, logo, brand color and start page under **Customize workspace** in the sidebar.
+Apply `workspace_preferences_schema.sql` before deploying so existing workspace preferences and account contact details can be read.
 
 Apply `guided_ai_schema.sql` before deploying guided AI setup. New workspace owners answer guided questions during registration. Owners can edit the saved answers or add brochures and offers from **AI Agent**.
 

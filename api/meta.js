@@ -1,4 +1,3 @@
-const { readBusinessProfile, updateProfilePicture } = require("../lib/meta-business-profile");
 const { getSupabase, requireUser, sanitizeUser, verifyMetaCredentials } = require("./_lib");
 
 const META_LIMITS = { TIER_50: 50, TIER_250: 250, TIER_2K: 2000, TIER_10K: 10000, TIER_100K: 100000 };
@@ -22,16 +21,6 @@ module.exports = async (req, res) => {
         if (tier === "UNTIERED") return res.json({ status: "untiered" });
       } catch {}
       return res.json({ status: "unavailable" });
-    }
-
-    if (req.query.action === "business_profile") {
-      res.setHeader("Cache-Control", "private, no-store");
-      if (req.method === "GET") return res.json({ profile: await readBusinessProfile(user) });
-      if (req.method === "POST") {
-        await updateProfilePicture(user, req.body || {});
-        return res.json({ status: "published" });
-      }
-      return res.status(405).json({ error: "Method not allowed." });
     }
 
     if (req.method !== "PUT") {
