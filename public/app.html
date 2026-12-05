@@ -3130,7 +3130,7 @@ Regards,
         try {
           const { profile } = await apiFetch("/api/meta?action=business_profile");
           if (token !== state.token || generation !== profileGeneration) return;
-          const items = [["Display name",profile.name],["Phone",profile.phone],["About",profile.about],
+          const items = [["Display name",profile.name],[profile.phoneFromSettings ? "Phone (saved)" : "Phone",profile.phone],["About",profile.about],
             ["Description",profile.description],["Category",profile.category],["Address",profile.address],
             ["Email",profile.email],["Websites",profile.websites.join(" · ")]];
           metaProfileDetails.replaceChildren();
@@ -3146,9 +3146,11 @@ Regards,
           metaPhoto.classList.toggle("hidden", !hasPhoto);
           if (hasPhoto) metaPhoto.src = profile.photo;
           metaProfile.classList.remove("hidden");
-          metaStatus.textContent = published
-            ? "Meta accepted the photo. Check the business profile from a separate WhatsApp account to confirm what customers see."
-            : "Profile read from your connected Meta number.";
+          const warnings = profile.warnings || [];
+          metaStatus.textContent = [
+            published ? "Meta accepted the photo. Check it from a separate WhatsApp account." : "",
+            ...warnings,
+          ].filter(Boolean).join(" ") || "Profile read from your connected Meta number.";
         } catch (error) {
           if (token === state.token && generation === profileGeneration) metaStatus.textContent = published
             ? "Meta accepted the photo. Refresh from Meta to check the profile. " + error.message : error.message;
