@@ -82,3 +82,7 @@ Run the updated supabase_schema.sql before deploying. New sessions last up to 30
 AppX stores one private copy per workspace and file hash for local PDF and image attachments. WhatsApp media IDs are reused per connected sender for up to 25 days. Campaign jobs store a reference. Temporary voice uploads are removed after use.
 
 Set the server-only environment variables APPX_MONTHLY_WORKSPACES and APPX_YEARLY_WORKSPACES to comma-separated workspace IDs to assign media allowances before billing integration is available. Monthly allows PDF 10 MB and image 3 MB. Yearly allows PDF 25 MB and image 5 MB. Existing unassigned workspaces have PDF 20 MB and image 3 MB. The shared WhatsApp voice limit is 16 MB. The private appx-outbound-media bucket is created on first upload.
+
+## Workspace AI provider
+
+Owners connect a Gemini or OpenAI API key in AI Replies, load available text models, and save their business facts. The server uses those facts for the prompt and keeps the key encrypted. Configure APPX_AI_KEY_ENCRYPTION_SECRET as a stable server-only secret before connecting workspaces if you want encryption independent of the Supabase service key. When unset, the service key is used to derive the encryption key. Changing the effective encryption secret requires affected workspaces to reconnect. Existing workspaces that have not configured or disconnected a provider can continue to use the legacy deployment Gemini connection. New workspaces use their own provider keys.

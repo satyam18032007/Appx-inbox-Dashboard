@@ -1,7 +1,8 @@
+const { publicBusiness, aiAvailable } = require("../lib/workspace-ai");
 const crypto = require("node:crypto");
 const { runApprovedAutomation } = require("../lib/automation");
 const { respondToCampaignWorkflow } = require("../lib/campaign-workflow");
-const { getSupabase, isBetaExpired, normalizePhone, downloadMetaMediaBase64, sendMetaWhatsApp, sendOwnerAlert, getGeminiApiKey, runGeminiSalesAgent, ASSET_BUCKET, selectAssetKit, matchCoachingSubject, COACHING_TEST_MARKER, COACHING_TEST_USED, CAMPAIGN_FOLLOW_UP_MARKER, CAMPAIGN_FEATURES, CAMPAIGN_SUBJECT_QUESTION } = require("./_lib");
+const { getSupabase, isBetaExpired, normalizePhone, downloadMetaMediaBase64, sendMetaWhatsApp, sendOwnerAlert, runGeminiSalesAgent, ASSET_BUCKET, selectAssetKit, matchCoachingSubject, COACHING_TEST_MARKER, COACHING_TEST_USED, CAMPAIGN_FOLLOW_UP_MARKER, CAMPAIGN_FEATURES, CAMPAIGN_SUBJECT_QUESTION } = require("./_lib");
 
 function isAutomatedReply(text) {
   const messagingGreeting = /\bthank(?:s| you) for messaging\s+\p{L}/iu.test(text);
@@ -159,7 +160,7 @@ module.exports = async (req, res) => {
     if (req.method === "POST") {
       const { data: user } = await sb.from("users").select("*").eq("id", userId).maybeSingle();
       if (!user) return res.status(404).json({ error: "User not found" });
-      const guided = Boolean(user.ai_business_profile);
+      const guided = Boolean(publicBusiness(user));
 
       const secret = user.meta_app_secret;
       if (!secret) return res.status(503).json({ error: "Webhook signing secret is not configured." });
@@ -433,7 +434,7 @@ module.exports = async (req, res) => {
             }
 
             // === AI SALES QUALIFIER AGENT (Gemini + Category Assets + Owner Demo Alert) ===
-            if (user.ai_enabled && getGeminiApiKey() && !lead.ai_paused && reply_type !== "Opted out" && reply_type !== "Not interested") {
+            if (user.ai_enabled && aiAvailable(user) && !lead.ai_paused && reply_type !== "Opted out" && reply_type !== "Not interested") {
               try {
                 const replyLimit = Number(user.ai_reply_limit || 0);
                 if (replyLimit && lead.ai_reply_turns >= replyLimit) {
@@ -607,6 +608,8 @@ module.exports = async (req, res) => {
 
                   if (guided && aiOut.team_handoff) {
                     leadUpdates.ai_paused = true;
+                    leadUpdates.workflow_handoff_at = new Date().toISOString();
+                    leadUpdates.ticket_state = "Pending";
                     leadUpdates.notes = [lead.notes, "AI requested a team reply. Review the latest customer message."].filter(Boolean).join(" | ");
                   }
 

@@ -100,13 +100,13 @@
         <button type="button" data-tab="dashboard" class="nav-tab workspace-link" aria-current="page"><span aria-hidden="true">◫</span>Dashboard</button>
         <button type="button" data-tab="chat" class="nav-tab workspace-link"><span aria-hidden="true">▤</span>Inbox<span id="nav-unread-badge" class="menu-badge hidden">0</span></button>
         <button type="button" data-tab="sheet" class="nav-tab workspace-link"><span aria-hidden="true">▦</span>Contacts</button>
-        <button type="button" data-owner-menu data-tab="ai" class="nav-tab workspace-link"><span aria-hidden="true">✦</span>AI Agent<span id="nav-ai-dot" class="ml-auto w-1.5 h-1.5 rounded-full bg-slate-400" aria-hidden="true"></span></button>
-        <button type="button" data-owner-menu data-tab="automations" class="nav-tab workspace-link"><span aria-hidden="true">⟲</span>Automations</button>
+        <button type="button" data-owner-menu data-tab="ai" class="nav-tab workspace-link"><span aria-hidden="true">✦</span>AI Replies<span id="nav-ai-dot" class="ml-auto w-1.5 h-1.5 rounded-full bg-slate-400" aria-hidden="true"></span></button>
         <button id="btn-bulk-open" data-owner-menu type="button" class="workspace-link"><span aria-hidden="true">↗</span>Bulk Sender</button>
         <button id="btn-tpl-studio" data-owner-menu type="button" class="workspace-link"><span aria-hidden="true">▤</span>Meta Templates</button>
         <details id="campaign-nav" class="workspace-group">
           <summary class="workspace-link"><span aria-hidden="true">▧</span>Campaigns<span id="campaign-nav-count" class="campaign-nav-count" aria-label="Named campaigns"></span></summary>
           <div class="workspace-submenu">
+            <button type="button" data-owner-menu data-tab="automations" class="nav-tab workspace-link">Campaign Workflows</button>
             <button id="btn-single-open" data-owner-menu type="button" class="workspace-link">+ New campaign</button>
             <button id="btn-scheduled-open" data-owner-menu type="button" class="workspace-link">Scheduled campaigns</button>
             <div id="campaign-nav-list" class="campaign-nav-list" aria-label="Campaign reports"></div>
@@ -459,33 +459,57 @@
     </section>
 
     <!-- VIEW 4: AI SALES QUALIFIER AGENT & CATEGORY ASSET KITS -->
-    <section id="view-ai" class="hidden max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 space-y-4">
+    <section id="view-ai" class="hidden max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-4">
       <div>
-        <h1 class="text-xl sm:text-2xl font-bold text-slate-900">AI Agent</h1>
+        <h1 class="text-xl sm:text-2xl font-bold text-slate-900">AI Replies</h1>
       </div>
-      <nav id="ai-section-nav" class="ai-section-nav" aria-label="AI Agent sections">
-        <button type="button" data-ai-section="business" aria-controls="ai-business-setup" aria-pressed="false">Business</button>
-        <button type="button" data-ai-section="replies" aria-controls="form-ai-settings" aria-pressed="true">Replies</button>
-        <button type="button" data-ai-section="brochures" aria-controls="ai-brochure-panel" aria-pressed="false">Brochures</button>
+      <nav id="ai-section-nav" class="ai-section-nav" aria-label="AI Replies sections">
+        <button type="button" data-ai-section="replies" aria-controls="form-ai-settings" aria-pressed="true">Setup &amp; Style</button>
+        <button type="button" data-ai-section="brochures" aria-controls="ai-brochure-panel" aria-pressed="false">Products &amp; PDFs</button>
+        <button type="button" data-ai-section="rules" aria-controls="ai-rules-panel" aria-pressed="false">FAQs &amp; Rules</button>
       </nav>
-      <div id="ai-business-setup" data-ai-panel="business" tabindex="-1" class="hidden workspace-destination flex flex-wrap items-center justify-between gap-4 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+      <div class="ai-reply-layout"><div class="min-w-0">
+      <div id="ai-business-setup" class="hidden">
         <div>
           <h2 class="text-sm font-semibold text-slate-900">Business information</h2>
           <p id="ai-business-status" class="text-xs text-indigo-800 mt-1">Answer a few questions to set up your AI assistant.</p>
         </div>
-        <button id="btn-ai-onboard" type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white">Start guided setup</button>
       </div>
 
       <form id="form-ai-settings" data-ai-panel="replies" class="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4 text-sm">
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
           <div>
             <h2 id="ai-reply-settings" tabindex="-1" class="workspace-destination font-semibold text-slate-900">Auto-reply and demo alerts</h2>
-            <p class="text-xs text-slate-500">Gemini is managed by the project owner.</p>
+            <p class="text-xs text-slate-500">Connect a provider for this workspace.</p>
           </div>
           <label class="inline-flex items-center gap-2 cursor-pointer">
             <input id="ai-enabled-toggle" name="ai_enabled" type="checkbox" class="w-4 h-4 text-indigo-600 rounded" />
             <span class="text-xs font-semibold text-indigo-700">AI Auto-Reply ON</span>
           </label>
+        </div>
+
+        <div class="ai-provider-card">
+          <h3>AI provider</h3>
+          <p id="ai-provider-status" role="status"></p>
+          <div class="ai-provider-fields">
+            <label>Provider<select id="ai-provider"><option value="gemini">Google Gemini</option><option value="openai">OpenAI</option></select></label>
+            <label>Workspace API key<input id="ai-provider-key" type="password" autocomplete="off" placeholder="Paste provider API key" /></label>
+          </div>
+          <div class="ai-provider-fields">
+            <label>Reply model<select id="ai-provider-model"><option value="">Load available models</option></select></label>
+            <div class="ai-provider-actions">
+              <button type="button" id="ai-load-models" class="workflow-control">Load models</button>
+              <button type="button" id="ai-remove-provider" class="workflow-control hidden">Disconnect</button>
+            </div>
+          </div>
+        </div>
+        <div class="ai-facts">
+          <label>What does your business do?<textarea name="fact_business" rows="2" maxlength="700" placeholder="Describe your business in a few lines"></textarea></label>
+          <div class="ai-provider-fields">
+            <label>Reply tone<select name="fact_tone"><option value="professional">Professional</option><option value="warm">Warm</option><option value="casual">Casual</option></select></label>
+            <label>Main goal<select name="fact_next_step"><option value="answer">Answer questions</option><option value="quote">Collect quote requests</option><option value="appointment">Arrange demos or appointments</option><option value="order">Help with orders</option></select></label>
+          </div>
+          <label>Working hours<input name="fact_working_hours" maxlength="300" placeholder="e.g. Monday to Saturday, 10 AM to 7 PM IST" /></label>
         </div>
 
         <div class="grid grid-cols-2 gap-3">
@@ -507,7 +531,7 @@
               <option value="hi">Hindi</option><option value="gu">Gujarati</option><option value="mr">Marathi</option>
             </select>
           </label>
-          <label class="text-xs font-medium text-slate-700">Gemini reply limit per chat
+          <label class="text-xs font-medium text-slate-700">AI reply limit per chat
             <input id="ai-reply-limit" name="ai_reply_limit" type="number" min="0" max="50" class="mt-1 block w-full rounded-lg border border-slate-300 px-2 py-2" />
             <span class="block mt-1 text-[11px] text-slate-500">0 allows unlimited AI turns. At the limit, the chat waits for your team.</span>
           </label>
@@ -533,15 +557,8 @@
         </details>
 
         <p id="ai-readiness" class="text-xs text-slate-600" aria-live="polite"></p>
-        <label class="block text-xs font-medium text-slate-700">
-          Test customer message
-          <input id="ai-test-message" type="text" maxlength="2000" placeholder="e.g. AppX kaise kaam karta hai?" class="workspace-destination mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
-        </label>
-        <div class="flex gap-2">
-          <button type="submit" class="flex-1 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs transition">Save AI Agent Settings</button>
-          <button type="button" id="btn-ai-test-run" class="px-4 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs transition">Test AI Reply</button>
-        </div>
-        <div id="ai-test-output" class="hidden p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 space-y-1"></div>
+        <button type="submit" class="ai-primary">Save AI Replies</button>
+        <button type="button" id="btn-ai-onboard" class="workflow-control">Open guided setup</button>
       </form>
 
       <!-- Category Asset Kits -->
@@ -551,6 +568,12 @@
           <p class="text-xs text-slate-500">Add a brochure, catalog or offer the AI can share when it matches what a customer is asking about.</p>
         </div>
 
+        <div class="ai-facts text-sm">
+          <label>Products, services and verified prices
+            <textarea name="fact_offerings" form="form-ai-settings" rows="4" maxlength="4000" placeholder="One product or service per line. Include the price, terms and key details you want AI to share."></textarea>
+          </label>
+          <button type="submit" form="form-ai-settings" class="ai-primary">Save product details</button>
+        </div>
         <form id="form-add-kit" tabindex="-1" class="space-y-2.5 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200">
           <div class="grid grid-cols-2 gap-2">
             <input name="category_name" required placeholder="Brochure or offer name" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
@@ -577,10 +600,31 @@
 
         <div id="asset-kits-list" class="divide-y divide-slate-100 max-h-64 overflow-y-auto text-xs"></div>
       </div>
+      <section id="ai-rules-panel" data-ai-panel="rules" class="hidden ai-facts bg-white rounded-xl border border-slate-200 p-5 shadow-sm text-sm">
+        <label>Approved questions and answers<textarea name="fact_questions" form="form-ai-settings" rows="6" maxlength="5000" placeholder="Q: Is there a free trial?&#10;A: Enter the answer customers should receive."></textarea></label>
+        <label>Team handoff phrases<input name="fact_handoff_keywords" form="form-ai-settings" maxlength="500" placeholder="human agent, refund request, speak to your team" /></label>
+        <label>Extra reply rules<textarea name="fact_rules" form="form-ai-settings" rows="3" maxlength="1500" placeholder="e.g. Ask for the order number when a customer checks delivery."></textarea></label>
+        <button type="submit" form="form-ai-settings" class="ai-primary">Save FAQs &amp; rules</button>
+      </section>
+      </div>
+      <aside class="ai-preview bg-white rounded-xl border border-slate-200 p-5 shadow-sm" aria-label="Test a reply">
+        <h2 class="font-semibold">Test a reply</h2>
+        <p class="text-xs text-slate-600">Try your saved settings before replying to customers.</p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="workflow-control" data-ai-sample="What are your prices?">Price</button>
+          <button type="button" class="workflow-control" data-ai-sample="Can you send me a brochure?">Brochure</button>
+          <button type="button" class="workflow-control" data-ai-sample="Can I book a demo?">Demo</button>
+        </div>
+        <label class="block text-sm">Customer message
+          <input id="ai-test-message" type="text" maxlength="2000" class="workspace-destination mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+        </label>
+        <button type="button" id="btn-ai-test-run" class="ai-primary">Test reply</button>
+        <div id="ai-test-output" class="hidden p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-sm space-y-2" role="status"></div>
+      </aside></div>
     </section>
     <section id="view-automations" class="hidden mx-auto w-full max-w-7xl space-y-5 px-4 py-6 sm:px-6">
       <div>
-        <h1 class="text-xl font-bold text-slate-900 sm:text-2xl">Automations</h1>
+        <h1 class="text-xl font-bold text-slate-900 sm:text-2xl">Campaign Workflows</h1>
         <p class="mt-1 text-sm text-slate-600">Connect WhatsApp triggers to action cards. Test the draft before activating it.</p>
       </div>
       <div class="grid items-start gap-4 lg:grid-cols-[205px_minmax(0,1fr)]">
@@ -1263,7 +1307,7 @@
       document.getElementById("ai-prompt").value = aiDraft.value ?? saved;
       status.textContent = aiDraft.value !== null && aiDraft.value !== saved
         ? "Unsaved draft on this device. Save to use it in WhatsApp replies."
-        : saved ? "Saved for Gemini replies." : "No custom script saved yet.";
+        : saved ? "Saved for AI replies." : "No custom script saved yet.";
     }
 
     function updateAiDraft(value) {
@@ -1285,6 +1329,7 @@
         ? state.user.name + " · " + state.user.team_role : state.user.email;
       document.getElementById("app-shell").dataset.role = state.user.team_role || "admin";
       const profile = state.user.ai_business_profile;
+      syncWorkspaceAiFields(state.user);
       document.getElementById("legacy-ai-script").classList.toggle("hidden", Boolean(profile));
       document.getElementById("btn-ai-onboard").textContent = profile ? "Edit business information" : "Start guided setup";
       document.getElementById("ai-business-status").textContent = profile
@@ -1344,10 +1389,10 @@
       document.getElementById("ai-alert-phone").value = state.user.owner_alert_phone || "";
       syncAiScript(state.user);
       document.getElementById("ai-readiness").textContent = !state.user.ai_configured
-        ? "Gemini API key missing on this deployment."
+        ? "Connect Gemini or OpenAI to enable AI replies."
         : !state.user.meta_configured ? "Connect WhatsApp to receive AI replies."
         : state.user.ai_enabled ? "Auto-reply is enabled. Paused and opted-out chats are skipped."
-        : "Auto-reply is off. When enabled, relevant chat messages are processed by Gemini.";
+        : "Auto-reply is off. When enabled, relevant chat messages are processed by your connected model.";
       document.getElementById("nav-ai-dot").className = `ml-auto w-1.5 h-1.5 rounded-full ${state.user.ai_enabled && state.user.ai_configured ? "bg-emerald-400" : "bg-slate-400"}`;
 
       const dot = document.getElementById("meta-status-dot");
@@ -1596,6 +1641,27 @@
       if (state.activeTab === "sheet") renderSheet();
       loadCampaignCatalog();
       if (state.activeTab === "campaign") loadCampaignReport();
+    }
+
+    let workspaceAiSignature = "";
+    const workspaceAiFields = ["business", "working_hours", "tone", "next_step", "offerings", "questions", "handoff_keywords", "rules"];
+
+    function syncWorkspaceAiFields(user) {
+      const saved = user.ai_provider;
+      const signature = JSON.stringify([user.id, saved, user.ai_business_profile]);
+      if (signature === workspaceAiSignature) return;
+      workspaceAiSignature = signature;
+      const form = document.getElementById("form-ai-settings");
+      for (const key of workspaceAiFields) {
+        form.elements["fact_" + key].value = user.ai_business_profile?.[key] || ({ tone:"professional", next_step:"answer" }[key] || "");
+      }
+      document.getElementById("ai-provider").value = saved?.provider || "gemini";
+      document.getElementById("ai-provider-key").value = "";
+      const list = document.getElementById("ai-provider-model");
+      list.replaceChildren(new Option(saved?.model || "Load available models", saved?.model || ""));
+      document.getElementById("ai-provider-status").textContent = saved?.connected
+        ? "Connected · " + saved.model : "Use a provider key for this workspace.";
+      document.getElementById("ai-remove-provider").classList.toggle("hidden", !saved?.connected);
     }
 
     async function loadAiAndKits() {
@@ -2244,7 +2310,7 @@
         if (btn.dataset.tab === tab) btn.setAttribute("aria-current", "page");
         else btn.removeAttribute("aria-current");
       });
-      document.getElementById("workspace-page").textContent = { chat: "Inbox", dashboard: "Dashboard", sheet: "Contacts", ai: "AI Agent", automations: "Automations", campaign: "Campaign report" }[tab];
+      document.getElementById("workspace-page").textContent = { chat: "Inbox", dashboard: "Dashboard", sheet: "Contacts", ai: "AI Replies", automations: "Campaign Workflows", campaign: "Campaign report" }[tab];
       document.getElementById("workspace-content").scrollTop = 0;
       if (tab === "dashboard") renderDashboard();
       if (tab === "sheet") renderSheet();
@@ -2257,7 +2323,10 @@
         if (targetPanel) selectAiSection(targetPanel.dataset.aiPanel);
         loadAiAndKits().catch(error => showToast(error.message));
       }
-      if (tab === "automations") window.loadAutomationBuilder();
+      if (tab === "automations") {
+        document.getElementById("campaign-nav").open = true;
+        window.loadAutomationBuilder();
+      }
       if (tab === "campaign") {
         document.getElementById("campaign-nav").open = true;
         document.getElementById("campaign-report-title").textContent = campaignDisplayName();
@@ -3477,9 +3546,57 @@ Regards,
         } catch (err) { showToast(err.message); }
         finally { btn.disabled = false; btn.textContent = "✨ AI Suggest Script"; }
       });
+      const provider = document.getElementById("ai-provider");
+      const providerKey = document.getElementById("ai-provider-key");
+      const model = document.getElementById("ai-provider-model");
+      const providerStatus = document.getElementById("ai-provider-status");
+      provider.addEventListener("change", () => {
+        providerKey.value = "";
+        model.replaceChildren(new Option("Load available models", ""));
+      });
+      document.getElementById("ai-load-models").addEventListener("click", async event => {
+        const button = event.currentTarget;
+        const chosenProvider = provider.value, apiKey = providerKey.value;
+        const token = state.token;
+        if (button.disabled) return;
+        button.disabled = true;
+        providerStatus.textContent = "Loading available models…";
+        try {
+          const { models } = await apiFetch("/api/ai?action=provider_models", {
+            method:"POST", body:JSON.stringify({provider:chosenProvider, apiKey})
+          });
+          if (token !== state.token || provider.value !== chosenProvider || providerKey.value !== apiKey) return;
+          const previous = model.value;
+          model.replaceChildren(new Option("Choose a reply model", ""), ...models.map(id => new Option(id,id)));
+          if (models.includes(previous)) model.value = previous;
+          providerStatus.textContent = models.length ? "Choose a model, then save AI Replies." : "This key has no supported reply models.";
+        } catch (error) { providerStatus.textContent = error.message; }
+        finally { button.disabled = false; }
+      });
+      document.getElementById("ai-remove-provider").addEventListener("click", async event => {
+        const button = event.currentTarget;
+        if (button.disabled || !confirm("Disconnect this workspace AI provider and pause automatic AI replies?")) return;
+        const token = state.token;
+        button.disabled = true;
+        try {
+          const { user } = await apiFetch("/api/ai?action=provider_remove", {method:"POST"});
+          if (token !== state.token) return;
+          aiSettingsRevision++;
+          state.user = user;
+          syncUserHeader();
+        } catch (error) { providerStatus.textContent = error.message; }
+        finally { button.disabled = false; }
+      });
+      document.querySelector(".ai-preview").addEventListener("click", event => {
+        const sample = event.target.closest("[data-ai-sample]")?.dataset.aiSample;
+        if (sample) {
+          document.getElementById("ai-test-message").value = sample;
+          document.getElementById("ai-test-message").focus();
+        }
+      });
       document.getElementById("btn-ai-test-run").addEventListener("click", async () => {
         const out = document.getElementById("ai-test-output");
-        out.classList.remove("hidden"); out.textContent = "Testing Gemini with your saved business setup...";
+        out.classList.remove("hidden"); out.textContent = "Testing your saved business setup…";
         try {
           const message = document.getElementById("ai-test-message").value.trim();
           const res = await apiFetch("/api/ai?action=test", { method: "POST", body: JSON.stringify(message ? { message } : {}) });
@@ -3490,6 +3607,14 @@ Regards,
       document.getElementById("form-ai-settings").addEventListener("submit", async e => {
         e.preventDefault();
         const fd = Object.fromEntries(new FormData(e.target).entries());
+        fd.business_setup = Object.fromEntries(workspaceAiFields.map(key => [key, fd["fact_" + key]]));
+        const connection = state.user.ai_provider;
+        const key = providerKey.value.trim();
+        if (key || (model.value && (model.value !== connection?.model || provider.value !== connection?.provider))) {
+          if (!model.value) { showToast("Load available models and choose one first."); return; }
+          fd.provider_setup = {provider:provider.value,model:model.value,apiKey:key};
+        }
+        for (const field of workspaceAiFields) delete fd["fact_" + field];
         fd.ai_enabled = document.getElementById("ai-enabled-toggle").checked;
         const token = state.token;
         const submit = e.target.querySelector('button[type="submit"]');
@@ -3500,9 +3625,11 @@ Regards,
           if (token !== state.token) return;
           aiSettingsRevision++;
           state.user = res.user;
+          providerKey.value = "";
+          workspaceAiSignature = "";
           if (document.getElementById("ai-prompt").value === fd.ai_system_prompt) updateAiDraft(null);
           syncUserHeader();
-          showToast("AI Sales Agent settings saved!");
+          showToast("AI Replies settings saved.");
         } catch (err) { showToast(err.message); }
         finally { submit.disabled = false; }
       });
@@ -3556,7 +3683,7 @@ Regards,
           syncUserHeader();
           closeAiOnboarding();
           switchTab("ai");
-          showToast("AI setup saved.");
+          showToast(user.ai_configured ? "AI setup saved." : "Business details saved. Connect an AI provider to enable replies.");
         } catch (error) {
           errorBox.textContent = aiOnboarding.savedKit ? `${error.message} Your brochure was saved.` : error.message;
         } finally {

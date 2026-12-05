@@ -60,7 +60,12 @@
       fields = '<p>The team sees a handoff badge and the request in the Inbox. AI pauses for that chat. If the workspace owner has SMS alerts configured, the owner can also receive an SMS.</p>';
     } else {
       const note = { yes: "The contact is marked Interested.", no: "This campaign stops for that contact.", stop: "The contact is opted out across the workspace. One confirmation is optional." }[key];
-      fields = `<label class="workflow-field">Saved reply<textarea data-campaign-field="${key}" maxlength="1400" rows="5" placeholder="Write the reply you want to send">${escapeHtml(flow[key])}</textarea></label><p>${note}</p>`;
+      const pdfs = ownerState.kits.filter(kit => kit.pdf);
+      const selectedPdf = flow.yes_kit_id || "";
+      if (selectedPdf && !pdfs.some(kit => kit.id === selectedPdf)) pdfs.push({ id:selectedPdf, name:"Previously selected PDF is unavailable" });
+      const attachment = key === "yes" ? `<label class="workflow-field">Attach saved PDF<select data-campaign-field="yes_kit_id">
+        ${option("", "No PDF", !selectedPdf)}${pdfs.map(kit => option(kit.id, kit.name, kit.id === selectedPdf)).join("")}</select></label>` : "";
+      fields = `<label class="workflow-field">Saved reply<textarea data-campaign-field="${key}" maxlength="${key === "yes" && selectedPdf ? 1024 : 1400}" rows="5" placeholder="Write the reply you want to send">${escapeHtml(flow[key])}</textarea></label>${attachment}<p>${note}</p>`;
     }
     element("inspector").innerHTML = `<h2 class="font-semibold text-slate-900">${title}</h2>${fields}`;
   }
@@ -357,7 +362,7 @@
     }
     markEdited();
     renderCampaignGraph();
-    if (campaignField === "fallback") renderCampaignInspector();
+    if (campaignField === "fallback" || campaignField === "yes_kit_id") renderCampaignInspector();
   });
   element("launch").addEventListener("click", () => window.openWorkflowCampaign(lookup()));
   element("canvas-name").addEventListener("input", event => {
@@ -522,7 +527,7 @@
         if (!current()) return;
         if (campaign) {
           const route = campaign.branch === "other" ? flowModes[campaign.fallback] : branchNames[campaign.branch];
-          element("test-result").textContent = campaign.reply ? `${route} → ${campaign.reply}` : route;
+          element("test-result").textContent = [route, campaign.reply, campaign.brochure ? "PDF: " + campaign.brochure : ""].filter(Boolean).join(" · ");
           return;
         }
         element("test-result").innerHTML = match

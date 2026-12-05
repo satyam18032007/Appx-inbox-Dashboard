@@ -90,6 +90,7 @@ module.exports = async (req, res) => {
           verify_token: verifyToken,
           graph_version: "v21.0",
           beta_message_limit: 500,
+          ai_business_profile: { provider_connection: { provider: "", model: "" } },
         })
         .select("*")
         .single();

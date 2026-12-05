@@ -1,7 +1,8 @@
+const { aiAvailable } = require("../lib/workspace-ai");
 const { savedTemplateHeader } = require("../lib/outbound-media");
 const { timingSafeEqual } = require("node:crypto");
 const { getActiveCampaignWorkflow } = require("../lib/campaign-workflow");
-const { getSupabase, requireUser, isBetaExpired, BETA_EXPIRED_MESSAGE, normalizePhone, sendMetaWhatsApp, getApprovedWhatsAppTemplate, formatSentTemplate, resolveTemplateHeader, CAMPAIGN_FOLLOW_UP_MARKER, getGeminiApiKey, getCampaignDateLeads } = require("./_lib");
+const { getSupabase, requireUser, isBetaExpired, BETA_EXPIRED_MESSAGE, normalizePhone, sendMetaWhatsApp, getApprovedWhatsAppTemplate, formatSentTemplate, resolveTemplateHeader, CAMPAIGN_FOLLOW_UP_MARKER, getCampaignDateLeads } = require("./_lib");
 
 const VALID_STATUSES = [
   "No Response",
@@ -270,7 +271,7 @@ async function runBulkCampaign(sb, user, payload, res) {
     if (!replies.some(button => /^(yes|interested|yes[, ]+interested)$/.test(String(button.text).trim().toLowerCase()))) {
       return res.status(400).json({ error: "Select an approved template with a YES or Interested quick-reply button for the coaching follow-up." });
     }
-    if (!user.ai_enabled || !getGeminiApiKey() || !normalizePhone(user.owner_alert_phone || "")) {
+    if (!user.ai_enabled || !aiAvailable(user) || !normalizePhone(user.owner_alert_phone || "")) {
       return res.status(400).json({ error: "In AI Agent settings, enable AI replies and save your alert phone before starting this campaign." });
     }
     templateButtons = replies.map(button => ({
