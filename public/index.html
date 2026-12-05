@@ -12,7 +12,7 @@
   <header class="site-header">
     <div class="wrap header-row">
       <a class="brand" href="/" aria-label="AppX Inbox home"><span class="brand-mark" aria-hidden="true">Ax</span>AppX Inbox</a>
-      <nav aria-label="Main navigation"><a href="#features">Features</a><a href="#automation">Automation</a><a href="#setup">Setup</a></nav>
+      <nav aria-label="Main navigation"><a href="#features">Features</a><a href="#use-cases">Use cases</a><a href="#automation">Automation</a><a href="#setup">Setup</a></nav>
       <div class="header-actions"><a href="/app">Sign in</a><a class="button small primary" href="/app?signup=1">Start free beta</a></div>
     </div>
   </header>
@@ -41,12 +41,68 @@
       </div>
     </section>
     <section id="features" class="wrap features">
-      <h2>From first message to follow-up</h2>
-      <div class="feature-grid">
-        <article><span class="feature-icon" aria-hidden="true">▤</span><h3>Shared Inbox</h3><p>Reply as a team, review AI drafts, send PDFs and voice notes, and open received images.</p></article>
-        <article><span class="feature-icon" aria-hidden="true">↗</span><h3>Campaigns</h3><p>Use approved Meta templates, upload recipients by CSV and monitor delivery.</p></article>
-        <article><span class="feature-icon" aria-hidden="true">✦</span><h3>AI replies</h3><p>Set up your assistant with guided questions. Match the customer’s language and pause AI when your team takes over.</p></article>
-        <article><span class="feature-icon" aria-hidden="true">⟲</span><h3>Automations</h3><p>Describe a workflow, test it with a sample chat and approve it before it goes live.</p></article>
+      <div class="feature-heading">
+        <div><h2>Explore AppX features</h2><p>Find the tools your team needs, from the first message to the next follow-up.</p></div>
+        <label id="feature-search-wrap" class="feature-search" hidden>Search features
+          <input type="search" id="feature-search" placeholder="Try “CSV” or “voice note”" aria-controls="feature-cards">
+        </label>
+      </div>
+      <div id="feature-filters" class="feature-filters" role="group" aria-label="Filter features by category" hidden>
+        <button type="button" data-filter="all" aria-pressed="true">All features</button>
+        <button type="button" data-filter="inbox" aria-pressed="false">Inbox</button>
+        <button type="button" data-filter="ai" aria-pressed="false">AI Agent</button>
+        <button type="button" data-filter="automations" aria-pressed="false">Automations</button>
+        <button type="button" data-filter="campaigns" aria-pressed="false">Campaigns</button>
+        <button type="button" data-filter="reporting" aria-pressed="false">Reporting</button>
+        <button type="button" data-filter="workspace" aria-pressed="false">Workspace</button>
+      </div>
+      <p id="feature-count" class="feature-count" role="status"></p>
+      <div id="feature-cards" class="feature-grid">
+        <article data-feature="inbox"><span class="feature-icon" aria-hidden="true">▤</span><h3>Shared Inbox</h3><p>Keep WhatsApp conversations in one workspace your team can access.</p><details><summary>View capabilities</summary><p>Search by name, number, message or tag. Filter unread, pending, resolved, failed and campaign replies.</p></details></article>
+        <article data-feature="inbox"><span class="feature-icon" aria-hidden="true">♪</span><h3>Voice notes and attachments</h3><p>Record and play voice notes. Send PDFs and open received images and documents.</p><details><summary>View capabilities</summary><p>Choose a PDF from your device, send it as an attachment or share a download link. Preview and download received images and PDFs when available.</p></details></article>
+        <article data-feature="inbox"><span class="feature-icon" aria-hidden="true">◎</span><h3>Lead and ticket details</h3><p>Keep lead status, notes, demos and follow-up dates with the conversation.</p><details><summary>View capabilities</summary><p>Add a lead from Inbox, manage its ticket state and see the contact tags applied by your automations.</p></details></article>
+        <article data-feature="ai"><span class="feature-icon" aria-hidden="true">✦</span><h3>Guided AI setup</h3><p>Answer simple questions about your business, offers and common customer requests.</p><details><summary>View capabilities</summary><p>Gemini uses your saved business answers. Update details as offers change and test a sample reply before enabling automatic responses.</p></details></article>
+        <article data-feature="ai"><span class="feature-icon" aria-hidden="true">✎</span><h3>Editable AI drafts</h3><p>Draft a reply in context and move it into the composer for review.</p><details><summary>View capabilities</summary><p>Edit the draft before you send. Spot automatic Gemini replies in a thread with the AI label.</p></details></article>
+        <article data-feature="ai"><span class="feature-icon" aria-hidden="true">Aa</span><h3>Reply language and handoff</h3><p>Match your customer’s language or choose a default. Pause or resume AI per chat.</p><details><summary>View capabilities</summary><p>Choose English, Hinglish, Hindi, Gujarati or Marathi. Set a Gemini reply limit so longer chats can go to your team.</p></details></article>
+        <article data-feature="ai"><span class="feature-icon" aria-hidden="true">▧</span><h3>Brochures and offers</h3><p>Give AI relevant brochures, catalogues and offer messages to share.</p><details><summary>View capabilities</summary><p>Add files or links with matching categories. Edit the kits as your products or offers change.</p></details></article>
+        <article data-feature="automations"><span class="feature-icon" aria-hidden="true">⟲</span><h3>Describe a workflow</h3><p>Describe what should happen in plain language and get an editable draft.</p><details><summary>View capabilities</summary><p>Test sample messages, request changes and approve the version you want active. Pause a workflow or inspect recent runs.</p></details></article>
+        <article data-feature="automations"><span class="feature-icon" aria-hidden="true">⊞</span><h3>WhatsApp button menus</h3><p>Give customers up to three choices, with a different response for each tap.</p><details><summary>View capabilities</summary><p>Start with a support menu and test each choice. Use different paths for questions, brochures or a team handoff.</p></details></article>
+        <article data-feature="automations"><span class="feature-icon" aria-hidden="true">◇</span><h3>Triggers and contact tags</h3><p>React to keywords, first messages, button taps, weekdays or existing tags.</p><details><summary>View capabilities</summary><p>Send a reply or brochure, add or remove tags, update lead status, or flag the chat for your team.</p></details></article>
+        <article data-feature="campaigns"><span class="feature-icon" aria-hidden="true">↗</span><h3>Bulk CSV and single sends</h3><p>Upload a recipient list or enter one WhatsApp number directly.</p><details><summary>View capabilities</summary><p>Use an approved template with recipient variables. See how many rows have been processed, accepted, failed or are still pending.</p></details></article>
+        <article data-feature="campaigns"><span class="feature-icon" aria-hidden="true">▣</span><h3>Meta templates and media headers</h3><p>Sync approved WhatsApp templates and fill the variables for your send.</p><details><summary>View capabilities</summary><p>Preview template text and supply media for supported header types. Submit a new template from the workspace.</p></details></article>
+        <article data-feature="campaigns"><span class="feature-icon" aria-hidden="true">◷</span><h3>Scheduled campaigns</h3><p>Prepare a campaign now and choose when it should go out.</p><details><summary>View capabilities</summary><p>Open campaign history to review scheduled sends or cancel a campaign before it starts.</p></details></article>
+        <article data-feature="reporting"><span class="feature-icon" aria-hidden="true">▥</span><h3>Delivery tracking</h3><p>See which messages reached customers, are pending or failed.</p><details><summary>View capabilities</summary><p>Filter by campaign date, review Meta errors when reported and download eligible failed recipients as a retry CSV.</p></details></article>
+        <article data-feature="reporting"><span class="feature-icon" aria-hidden="true">◫</span><h3>Sales dashboard</h3><p>See campaign responses, demos, follow-ups and deals won in one view.</p><details><summary>View capabilities</summary><p>Use the dashboard and follow-up queue to decide what needs attention next.</p></details></article>
+        <article data-feature="reporting"><span class="feature-icon" aria-hidden="true">▦</span><h3>Excel sheet and export</h3><p>Review and edit lead details in a spreadsheet view or export an .xlsx file.</p><details><summary>View capabilities</summary><p>Filter leads and export reports for internal reviews or ongoing follow-up work.</p></details></article>
+        <article data-feature="workspace"><span class="feature-icon" aria-hidden="true">◉</span><h3>Your WhatsApp account</h3><p>Connect your business’s own Meta WhatsApp Cloud API account.</p><details><summary>View capabilities</summary><p>Use the workspace’s setup screen to enter your credentials and configure the webhook for incoming messages.</p></details></article>
+        <article data-feature="workspace"><span class="feature-icon" aria-hidden="true">♧</span><h3>Team access and roles</h3><p>Invite teammates into your business workspace.</p><details><summary>View capabilities</summary><p>Give teammates Viewer or Operator access. Owners manage team invites, integrations and campaign settings.</p></details></article>
+        <article data-feature="workspace"><span class="feature-icon" aria-hidden="true">⚙</span><h3>Workspace branding</h3><p>Customize the workspace name, logo, brand color and start page.</p><details><summary>View capabilities</summary><p>Use the desktop sidebar or mobile menu. The desktop sidebar can collapse to give your current screen more room.</p></details></article>
+        <article data-feature="workspace"><span class="feature-icon" aria-hidden="true">⌁</span><h3>Free beta and feedback</h3><p>Try AppX for 15 days and send feedback from the workspace.</p><details><summary>View capabilities</summary><p>Create an account without an AppX subscription. After beta access ends, you can still view and export your workspace data.</p></details></article>
+      </div>
+      <div id="feature-empty" class="feature-empty" hidden><p>No features match your search.</p><button type="button" id="feature-reset">Clear filters</button></div>
+    </section>
+    <section id="use-cases" class="industry">
+      <div class="wrap">
+        <h2>How teams use AppX</h2>
+        <p class="industry-intro">Choose a business to see what AppX can handle in a WhatsApp conversation.</p>
+        <div id="industry-filters" class="feature-filters" role="group" aria-label="Choose business type" hidden>
+          <button type="button" data-industry="education" aria-pressed="true">Education</button>
+          <button type="button" data-industry="retail" aria-pressed="false">Retail</button>
+          <button type="button" data-industry="services" aria-pressed="false">Local services</button>
+          <button type="button" data-industry="property" aria-pressed="false">Real estate</button>
+          <button type="button" data-industry="events" aria-pressed="false">Events</button>
+        </div>
+        <div class="industry-panel">
+          <table class="industry-table">
+            <caption id="industry-caption" aria-live="polite">Education</caption>
+            <thead><tr><th scope="col">Workflow</th><th scope="col">What customers ask</th><th scope="col">How AppX helps</th></tr></thead>
+            <tbody id="industry-rows">
+              <tr><th scope="row">Course discovery</th><td><span aria-hidden="true">Customer</span>“Which batches are available?”</td><td><span aria-hidden="true">AppX</span>Reply with the saved batch information and share a matching course brochure.</td></tr>
+              <tr><th scope="row">Demo enquiry</th><td><span aria-hidden="true">Customer</span>“Can I book a demo class?”</td><td><span aria-hidden="true">AppX</span>Collect the preferred time and flag the request for the team to confirm.</td></tr>
+              <tr><th scope="row">Admissions follow-up</th><td><span aria-hidden="true">Customer</span>“Please send me the admission details.”</td><td><span aria-hidden="true">AppX</span>Send an approved WhatsApp template and track delivery and replies from the dashboard.</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
     <section id="automation" class="demo">
