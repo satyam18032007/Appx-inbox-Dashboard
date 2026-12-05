@@ -225,11 +225,11 @@ module.exports = async (req, res) => {
             const mtype = msg.type || "text";
             let text = "";
             const audioId = mtype === "audio" ? msg.audio?.id : null;
-            const media = mtype === "image" ? msg.image
-              : mtype === "document" && (msg.document?.mime_type === "application/pdf" || /\.pdf$/i.test(msg.document?.filename || ""))
-                ? msg.document : null;
+            const media = ["image", "document", "video", "audio", "sticker"].includes(mtype) ? msg[mtype] : null;
+            const attachmentKind = mtype === "document" && (media?.mime_type === "application/pdf" || /\.pdf$/i.test(media?.filename || ""))
+              ? "pdf" : mtype === "sticker" ? "image" : mtype;
             const attachment = /^\d+$/.test(media?.id || "") ? {
-              id: String(media.id), kind: mtype === "image" ? "image" : "pdf",
+              id: String(media.id), kind: attachmentKind,
               filename: String(media.filename || "").slice(0, 180),
             } : null;
             if (mtype === "text") text = msg.text?.body || "";
@@ -239,7 +239,7 @@ module.exports = async (req, res) => {
             } else if (mtype === "audio" && msg.audio?.id) {
               text = "[Voice Note received]";
             } else if (attachment) {
-              text = media.caption || (attachment.kind === "pdf" ? "[PDF received]" : "[Image received]");
+              text = media.caption || `[${{ pdf: "PDF", image: "Image", video: "Video", document: "Document" }[attachment.kind]} received]`;
             } else {
               text = `[${mtype} message]`;
             }

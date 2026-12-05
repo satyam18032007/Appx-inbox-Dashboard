@@ -3,7 +3,21 @@ const { Readable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 const { getSupabase, requireUser, normalizePhone, downloadMetaMediaBase64, fetchMetaMedia, uploadWhatsAppVoice, uploadWhatsAppPdf, uploadWhatsAppPdfBytes, validateWhatsAppPdf, CHAT_PDF_MAX_BYTES, ASSET_BUCKET, ensurePrivateAssetStorage, sendMetaWhatsApp, getApprovedWhatsAppTemplate, formatSentTemplate, resolveTemplateHeader, takeWhatsAppThread, COACHING_TEST_MARKER, getGeminiApiKey, generateGeminiText, replyLanguageInstruction } = require("./_lib");
 
-const imageExtensions = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+const attachmentTypes = new Map(Object.entries({
+  "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif",
+  "application/pdf": "pdf", "video/mp4": "mp4", "video/webm": "webm", "video/3gpp": "3gp",
+  "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/aac": "aac",
+  "audio/amr": "amr", "audio/wav": "wav", "audio/webm": "webm", "audio/opus": "opus",
+  "text/plain": "txt", "text/csv": "csv",
+}));
+const attachmentKinds = new Set(["image", "pdf", "document", "video", "audio"]);
+
+function attachmentFilename(attachment, mime, id) {
+  const safe = String(attachment.filename || "").replace(/[\x00-\x1f\x7f/\\:*?"<>|]/g, "_").slice(0, 180).trim();
+  const extension = attachmentTypes.get(mime);
+  if (extension && (!safe || !safe.includes("."))) return (safe || `whatsapp-${attachment.kind}-${id}`) + "." + extension;
+  return safe || `whatsapp-${attachment.kind}-${id}.bin`;
+}
 
 async function readStagedPdf(bucket, path) {
   const { data: file, error } = await bucket.download(path);
@@ -64,27 +78,21 @@ module.exports = async (req, res) => {
       if (req.query.attachment_id !== undefined) {
         const id = String(req.query.attachment_id);
         if (!/^[1-9]\d*$/.test(id)) return res.status(400).json({ error: "Invalid attachment ID." });
-        const { data: message, error } = await sb.from("messages").select("attachment")
+        const { data: message, error } = await sb.from("messages").select("attachment,audio_media_id")
           .eq("id", id).eq("lead_id", leadId).eq("user_id", user.id).eq("direction", "incoming").maybeSingle();
         if (error) throw error;
-        const attachment = message?.attachment;
-        if (!/^\d+$/.test(attachment?.id || "") || !["pdf", "image"].includes(attachment.kind)) {
+        const attachment = message?.attachment || (message?.audio_media_id ? { id: message.audio_media_id, kind: "audio" } : null);
+        if (!/^\d+$/.test(attachment?.id || "") || !attachmentKinds.has(attachment.kind)) {
           return res.status(404).json({ error: "Attachment not found." });
         }
         const media = await fetchMetaMedia(user, attachment.id, AbortSignal.timeout(30000));
         if (!media) return res.status(410).json({ error: "This file is no longer available from WhatsApp. Ask the sender to resend it." });
         const mime = String(media.mimeType || "").split(";")[0].trim().toLowerCase();
-        const extension = attachment.kind === "pdf"
-          ? (mime === "application/pdf" ? "pdf" : "")
-          : (Object.hasOwn(imageExtensions, mime) ? imageExtensions[mime] : "");
-        if (!extension) {
-          await media.response.body.cancel();
-          return res.status(415).json({ error: "This attachment format cannot be opened in AppX." });
-        }
-        const name = String(attachment.filename || "").replace(/[^a-z0-9. _-]/gi, "_").slice(0, 180).trim();
-        const filename = (name.replace(/\.[^.]+$/, "") || `whatsapp-${attachment.kind}-${id}`) + "." + extension;
-        res.setHeader("Content-Type", mime);
-        res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+        const filename = attachmentFilename(attachment, mime, id);
+        const fallback = filename.replace(/[^a-z0-9. _-]/gi, "_");
+        const encoded = encodeURIComponent(Buffer.from(filename).toString("utf8")).replace(/['()*]/g, value => "%" + value.charCodeAt(0).toString(16));
+        res.setHeader("Content-Type", attachmentTypes.has(mime) ? mime : "application/octet-stream");
+        res.setHeader("Content-Disposition", `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`);
         res.setHeader("X-Content-Type-Options", "nosniff");
         res.status(200);
         await pipeline(Readable.fromWeb(media.response.body), res);

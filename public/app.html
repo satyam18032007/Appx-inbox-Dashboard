@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
   <title>AppX Inbox — WhatsApp AI CRM</title>
+  <script>
+    const appxColorScheme = matchMedia("(prefers-color-scheme: dark)");
+    try {
+      document.documentElement.dataset.workspaceTheme = localStorage.getItem("appx-workspace-theme") || (appxColorScheme.matches ? "dark" : "light");
+    } catch {
+      document.documentElement.dataset.workspaceTheme = appxColorScheme.matches ? "dark" : "light";
+    }
+  </script>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <style>
@@ -90,8 +98,8 @@
       </div>
       <nav id="main-nav" aria-label="Main navigation" class="workspace-menu">
         <p>Workspace</p>
-        <button type="button" data-tab="chat" class="nav-tab workspace-link" aria-current="page"><span aria-hidden="true">▤</span>Inbox<span id="nav-unread-badge" class="menu-badge hidden">0</span></button>
-        <button type="button" data-tab="dashboard" class="nav-tab workspace-link"><span aria-hidden="true">◫</span>Dashboard</button>
+        <button type="button" data-tab="dashboard" class="nav-tab workspace-link" aria-current="page"><span aria-hidden="true">◫</span>Dashboard</button>
+        <button type="button" data-tab="chat" class="nav-tab workspace-link"><span aria-hidden="true">▤</span>Inbox<span id="nav-unread-badge" class="menu-badge hidden">0</span></button>
         <button type="button" data-tab="sheet" class="nav-tab workspace-link"><span aria-hidden="true">▦</span>Excel Sheet</button>
         <details class="workspace-group" data-owner-menu>
           <summary class="workspace-link"><span aria-hidden="true">✦</span>AI Agent<span id="nav-ai-dot" class="ml-auto w-1.5 h-1.5 rounded-full bg-slate-400"></span></summary>
@@ -134,12 +142,15 @@
           <div class="flex items-center gap-3 min-w-0">
             <button id="btn-workspace-menu" type="button" aria-controls="workspace-sidebar" aria-expanded="false" aria-label="Open sidebar"><span class="workspace-menu-icon" aria-hidden="true"></span></button>
             <span class="hidden sm:inline text-slate-500">Workspace</span><span class="hidden sm:inline text-slate-300" aria-hidden="true">/</span>
-            <span id="workspace-page" class="truncate font-semibold text-slate-900">Inbox</span>
+            <span id="workspace-page" class="truncate font-semibold text-slate-900">Dashboard</span>
           </div>
+          <div class="workspace-header-actions">
+          <button id="btn-workspace-theme" type="button" class="workspace-theme" aria-label="Dark mode" aria-pressed="false"><span aria-hidden="true">◐</span><span class="workspace-theme-label"> Dark mode</span></button>
           <button id="btn-meta-setup" type="button" class="workspace-connect">
             <span id="meta-status-dot" class="w-2 h-2 shrink-0 rounded-full bg-amber-400"></span>
             <span id="meta-status-label" class="truncate">Connect WhatsApp</span>
           </button>
+          </div>
         </div>
         <div class="workspace-message-allowances">
           <div id="beta-message-usage" class="workspace-usage hidden">
@@ -162,7 +173,7 @@
     </div>
 
     <!-- VIEW 1: INBOX -->
-    <section id="view-chat" class="flex-1 flex flex-col lg:flex-row lg:overflow-hidden bg-white">
+    <section id="view-chat" class="hidden flex-1 flex flex-col lg:flex-row lg:overflow-hidden bg-white">
       <aside id="inbox-chat-list" class="w-full lg:w-[360px] xl:w-[390px] border-r border-slate-200 flex flex-col lg:h-full shrink-0 bg-white" aria-label="Inbox conversations">
         <div class="p-4 pb-3 space-y-3 border-b border-slate-200">
           <div class="flex items-center justify-between">
@@ -339,7 +350,7 @@
     </section>
 
     <!-- VIEW 2: DASHBOARD -->
-    <section id="view-dashboard" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <section id="view-dashboard" class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Sales dashboard</h1>
@@ -911,6 +922,7 @@
       <form method="dialog"><button class="rounded border border-slate-200 px-3 py-1.5 text-sm">Close</button></form>
     </div>
     <div id="chat-attachment-content"></div>
+    <a id="chat-attachment-save" class="mt-3 inline-block rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-indigo-700" download>Download file</a>
   </dialog>
   <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-[#1e1736] text-white text-xs sm:text-sm px-4 py-2.5 rounded-lg shadow-lg"></div>
 
@@ -924,7 +936,7 @@
 
     const state = {
       token: null, user: null, authMode: "login", leads: [], kits: [],
-      messagesByLead: {}, activeTab: "chat", activeLeadId: null,
+      messagesByLead: {}, activeTab: "dashboard", activeLeadId: null,
       replyTypeFilter: "All", ticketStateFilter: "All", composerMode: "reply", chartInstance: null, replyChart: null, dashboardSelection: null
     };
 
@@ -936,6 +948,24 @@
       el._t = setTimeout(() => el.classList.add("hidden"), 3200);
     }
     function escapeHtml(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+    function renderChatText(value) {
+      let result = "";
+      let cursor = 0;
+      for (const match of value.matchAll(/\b(?:https?:\/\/|www\.)[^\s<>"`]+/giu)) {
+        const raw = match[0];
+        let text = raw.replace(/[.,!?;:'’]+$/u, "");
+        while (text.endsWith(")") && text.split(")").length > text.split("(").length) text = text.slice(0, -1);
+        let url;
+        try {
+          url = new URL(/^www\./i.test(text) ? "https://" + text : text);
+        } catch { continue; }
+        if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) continue;
+        result += escapeHtml(value.slice(cursor, match.index));
+        result += `<a class="font-medium underline underline-offset-2" href="${escapeHtml(url.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(text)}</a>`;
+        cursor = match.index + text.length;
+      }
+      return result + escapeHtml(value.slice(cursor));
+    }
     function fmtTime(iso) { if (!iso) return ""; const d = new Date(iso); return isNaN(d.getTime()) ? String(iso) : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
     function avatarDigits(phone) { const d = String(phone || "").replace(/\D/g, ""); return d.slice(-2) || "AX"; }
     function avatarColor(id) { return AVATAR_COLORS[Number(id || 0) % AVATAR_COLORS.length]; }
@@ -946,13 +976,39 @@
     const workspaceId = signupRequested ? null : authQuery.get("workspace");
 
     function initialWorkspaceTab() {
-      return authQuery.get("view") === "inbox" ? "chat" : state.user.workspace_preferences?.home || "chat";
+      return authQuery.get("view") === "inbox" ? "chat" : state.user.workspace_preferences?.home || "dashboard";
     }
 
     function setSessionRestoring(restoring) {
       document.getElementById("auth-restore-status").classList.toggle("hidden", !restoring);
       document.getElementById("auth-mode-tabs").classList.toggle("hidden", restoring);
       document.getElementById("auth-form").classList.toggle("hidden", restoring);
+    }
+
+    function setWorkspaceTheme(theme, save = false) {
+      const dark = theme === "dark";
+      document.documentElement.dataset.workspaceTheme = dark ? "dark" : "light";
+      document.getElementById("btn-workspace-theme").setAttribute("aria-pressed", String(dark));
+      if (save) {
+        try { localStorage.setItem("appx-workspace-theme", theme); } catch {}
+      }
+      for (const chart of [state.chartInstance, state.replyChart]) {
+        if (chart) {
+          styleDashboardChart(chart.options);
+          chart.update("none");
+        }
+      }
+    }
+
+    function styleDashboardChart(options) {
+      const css = getComputedStyle(document.getElementById("app-shell"));
+      options.color = css.getPropertyValue("--workspace-muted").trim();
+      if (!options.scales?.x || !options.scales?.y) return;
+      for (const scale of [options.scales.x, options.scales.y]) {
+        if (scale.ticks) scale.ticks.color = options.color;
+        if (scale.title) scale.title.color = options.color;
+        if (scale.grid && scale.grid.display !== false) scale.grid.color = css.getPropertyValue("--workspace-border").trim();
+      }
     }
 
     function switchWorkspace(id) {
@@ -1006,7 +1062,12 @@
         location.replace(own);
       }
       if (asAttachment && res.ok) {
-        const filename = res.headers.get("Content-Disposition")?.match(/filename="([^"]+)"/)?.[1];
+        const disposition = res.headers.get("Content-Disposition") || "";
+        let filename = disposition.match(/filename="([^"]+)"/)?.[1];
+        try {
+          const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+          if (encoded) filename = decodeURIComponent(encoded);
+        } catch {}
         return { blob: await res.blob(), filename: filename || "attachment" };
       }
       const data = await res.json().catch(() => ({}));
@@ -1195,7 +1256,7 @@
       const nameLabel = document.getElementById("workspace-name");
       nameLabel.textContent = workspaceName;
       nameLabel.title = workspaceName;
-      const accent = preferences.accent || "#7469ff";
+      const accent = preferences.accent || "#098568";
       document.getElementById("app-shell").style.setProperty("--workspace-accent", accent);
       const channels = accent.slice(1).match(/../g).map(part => parseInt(part, 16));
       const luminance = (rgb) => rgb.reduce((sum, channel, index) => {
@@ -1677,18 +1738,19 @@
       box.innerHTML = messages.length
         ? messages.map(m => {
           const isOut = m.direction === "outgoing";
-          const attachment = !isOut && ["image", "pdf"].includes(m.attachment?.kind) ? m.attachment : null;
+          const attachment = !isOut && (m.attachment || (m.audio_media_id ? { kind: "audio" } : null));
+          const attachmentLabel = { image: "View image", pdf: "View PDF", video: "Play video", audio: "Play audio", document: "Open file" }[attachment?.kind];
           const failure = isOut && m.delivery_status === "Failed" ? m.delivery_error : null;
           const failureText = failure && [...new Set([failure.title, failure.detail].filter(Boolean))].join(" · ");
           return `
             <div class="flex ${isOut ? "justify-end" : "justify-start"}">
               <div class="max-w-[75%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${isOut ? "appx-bubble-out rounded-br-sm" : "bg-white border border-slate-200 text-slate-900 rounded-bl-sm"}">
-                <div class="whitespace-pre-wrap break-words">${escapeHtml(String(m.body || "").replace(/\n\[AppX coaching (?:follow-up enabled|test ready|test used)\]$/, "").replace(/^\[Template: [^\]\n]+\]\n(?=\S)/, ""))}</div>
-                ${m.audio_media_id ? `<div class="mt-2"><button type="button" data-play-voice="${escapeHtml(m.id)}" class="rounded border px-2 py-1 text-xs">Play voice note</button></div>` : ""}
-                ${attachment ? `<div class="mt-2 space-y-2">
+                <div class="whitespace-pre-wrap break-words">${renderChatText(String(m.body || "").replace(/\n\[AppX coaching (?:follow-up enabled|test ready|test used)\]$/, "").replace(/^\[Template: [^\]\n]+\]\n(?=\S)/, ""))}</div>
+                ${isOut && m.audio_media_id ? `<div class="mt-2"><button type="button" data-play-voice="${escapeHtml(m.id)}" class="rounded border px-2 py-1 text-xs">Play voice note</button></div>` : ""}
+                ${attachmentLabel ? `<div class="mt-2 space-y-2">
                   ${attachment.filename ? `<div class="break-all text-xs text-slate-600">${escapeHtml(attachment.filename)}</div>` : ""}
                   <div class="flex flex-wrap gap-2">
-                    <button type="button" data-attachment-id="${escapeHtml(m.id)}" data-attachment-action="preview" class="rounded border border-slate-200 px-2 py-1 text-xs disabled:opacity-50">View ${attachment.kind === "pdf" ? "PDF" : "image"}</button>
+                    <button type="button" data-attachment-id="${escapeHtml(m.id)}" data-attachment-action="preview" class="rounded border border-slate-200 px-2 py-1 text-xs disabled:opacity-50">${m.audio_media_id ? "Play voice note" : attachmentLabel}</button>
                     <button type="button" data-attachment-id="${escapeHtml(m.id)}" data-attachment-action="download" class="rounded border border-slate-200 px-2 py-1 text-xs disabled:opacity-50">Download</button>
                   </div>
                 </div>` : ""}
@@ -1790,6 +1852,8 @@
             y: { grid: { display: false }, ticks: { autoSkip: false, font: { size: 11 } } } } : undefined,
         },
       });
+      styleDashboardChart(state[key].options);
+      state[key].update("none");
     }
 
     function selectDashboardSegment(group, value) {
@@ -2227,9 +2291,11 @@
       const dialog = document.getElementById("chat-attachment-preview");
       const content = document.getElementById("chat-attachment-content");
       const title = document.getElementById("chat-attachment-title");
+      const save = document.getElementById("chat-attachment-save");
       let previewUrl;
       const clearPreview = () => {
         content.replaceChildren();
+        save.removeAttribute("href");
         if (previewUrl) URL.revokeObjectURL(previewUrl);
         previewUrl = null;
       };
@@ -2243,6 +2309,8 @@
         try {
           const query = new URLSearchParams({ lead_id: leadId, attachment_id: button.dataset.attachmentId });
           const { blob, filename } = await apiFetch(`/api/messages?${query}`, { asAttachment: true });
+          const text = button.dataset.attachmentAction === "preview" && ["text/plain", "text/csv"].includes(blob.type) && blob.size <= 1024 * 1024
+            ? await blob.text() : null;
           if (state.activeLeadId !== leadId || state.token !== token) return;
           const url = URL.createObjectURL(blob);
           if (button.dataset.attachmentAction === "download") {
@@ -2258,16 +2326,39 @@
           clearPreview();
           previewUrl = url;
           title.textContent = filename;
-          const isPdf = blob.type === "application/pdf";
-          const viewer = document.createElement(isPdf ? "iframe" : "img");
-          if (isPdf) {
+          save.href = url;
+          save.download = filename;
+          const previewTag = blob.type === "application/pdf" ? "iframe"
+            : blob.type.startsWith("image/") ? "img"
+            : blob.type.startsWith("video/") ? "video"
+            : blob.type.startsWith("audio/") ? "audio" : text !== null ? "pre" : "p";
+          const viewer = document.createElement(previewTag);
+          if (previewTag === "iframe") {
             viewer.title = filename;
             viewer.className = "h-[75vh] w-full rounded border border-slate-200";
-          } else {
+          } else if (previewTag === "img") {
             viewer.alt = filename;
             viewer.className = "mx-auto max-h-[75vh] max-w-full object-contain";
+          } else if (previewTag === "audio" || previewTag === "video") {
+            viewer.controls = true;
+            viewer.setAttribute("playsinline", "");
+            viewer.className = "mx-auto max-h-[65vh] max-w-full";
+          } else if (previewTag === "pre") {
+            viewer.className = "max-h-[65vh] overflow-auto whitespace-pre-wrap break-words rounded bg-slate-50 p-3 text-xs";
+            viewer.textContent = text;
+          } else {
+            viewer.className = "py-4 text-sm text-slate-600";
+            viewer.textContent = "Download this file to open it on your device.";
           }
-          viewer.src = url;
+          if (["img", "iframe", "video", "audio"].includes(previewTag)) {
+            viewer.src = url;
+            viewer.addEventListener("error", () => {
+              const notice = document.createElement("p");
+              notice.className = "py-4 text-sm text-slate-600";
+              notice.textContent = "This file can be downloaded and opened on your device.";
+              viewer.replaceWith(notice);
+            }, { once: true });
+          }
           content.replaceChildren(viewer);
           if (!dialog.open) dialog.showModal();
         } catch (error) {
@@ -2279,6 +2370,14 @@
     }
 
     function bindEvents() {
+      setWorkspaceTheme(document.documentElement.dataset.workspaceTheme);
+      document.getElementById("btn-workspace-theme").addEventListener("click", () => {
+        setWorkspaceTheme(document.documentElement.dataset.workspaceTheme === "dark" ? "light" : "dark", true);
+      });
+      appxColorScheme.addEventListener("change", event => {
+        try { if (localStorage.getItem("appx-workspace-theme")) return; } catch {}
+        setWorkspaceTheme(event.matches ? "dark" : "light");
+      });
       bindVoiceNotes();
       bindPdfComposer();
       bindChatAttachments();
@@ -2396,7 +2495,7 @@
           if (await acceptTeamInvite()) return;
           await refreshData();
           switchTab(initialWorkspaceTab());
-          if (!mobileWorkspace.matches && state.leads.length) await openChatThread(state.leads[0].id);
+          if (state.activeTab === "chat" && !mobileWorkspace.matches && state.leads.length) await openChatThread(state.leads[0].id);
           loadMetaTemplates(true);
           if (mode === "register" && !state.user.team_role) openAiOnboarding(true);
           else if (!state.user.team_role && !state.user.meta_configured) openModal("modal-meta-setup");
@@ -2499,7 +2598,11 @@ Regards,
 
       document.getElementById("main-nav").addEventListener("click", e => {
         const button = e.target.closest(".nav-tab");
-        if (button) switchTab(button.dataset.tab, button.dataset.destination);
+        if (!button) return;
+        switchTab(button.dataset.tab, button.dataset.destination);
+        if (button.dataset.tab === "chat" && !mobileWorkspace.matches && !state.activeLeadId && state.leads.length) {
+          selectChatThread(state.leads[0].id);
+        }
       });
       document.getElementById("workspace-sidebar").addEventListener("click", e => {
         if (e.target.closest("button.workspace-link")) setWorkspaceMenu(false);
@@ -2527,8 +2630,8 @@ Regards,
         const preferences = state.user.workspace_preferences || {};
         preferencesForm.reset();
         preferencesForm.elements.name.value = preferences.name || state.user.name.slice(0, 80);
-        preferencesForm.elements.accent.value = preferences.accent || "#7469ff";
-        preferencesForm.elements.home.value = preferences.home || "chat";
+        preferencesForm.elements.accent.value = preferences.accent || "#098568";
+        preferencesForm.elements.home.value = preferences.home || "dashboard";
         preferencesError.textContent = "";
         openModal("modal-workspace-preferences");
       });
@@ -3148,7 +3251,7 @@ Regards,
           history.replaceState(null, "", location.pathname + location.search);
           showToast("Your team access ended. You are in your own workspace.");
         }
-        if (!mobileWorkspace.matches && state.leads.length) await openChatThread(state.leads[0].id);
+        if (state.activeTab === "chat" && !mobileWorkspace.matches && state.leads.length) await openChatThread(state.leads[0].id);
         loadMetaTemplates(true);
       } catch (e) {
         if (state.token) document.getElementById("auth-restore-status").textContent = "Could not check your session. Retrying…";
