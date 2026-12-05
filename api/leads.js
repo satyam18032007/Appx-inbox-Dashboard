@@ -21,15 +21,20 @@ module.exports = async (req, res) => {
     if (!user) return;
     const sb = getSupabase();
 
-    if (req.method === "GET" && req.query.action === "campaign_analytics") {
+    if (req.method === "GET" && ["campaign_analytics", "campaign_inbox"].includes(req.query.action)) {
       const { campaign = null, day = null } = req.query;
+      const inbox = req.query.action === "campaign_inbox";
       const parsed = typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(day) : null;
-      if ((campaign !== null && (typeof campaign !== "string" || !campaign.trim() || campaign.length > 100)) ||
+      if ((inbox && campaign === null) || (campaign !== null && (typeof campaign !== "string" || !campaign.trim() || campaign.length > 100)) ||
           (day !== null && (!parsed || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== day))) {
         return res.status(400).json({ error: "Choose a valid campaign and date." });
       }
-      const { data, error } = await sb.rpc("appx_campaign_analytics", { p_user: user.id, p_campaign: campaign, p_day: day });
+      const { data, error } = await sb.rpc(inbox ? "appx_campaign_inbox" : "appx_campaign_analytics",
+        { p_user: user.id, p_campaign: campaign, p_day: day });
       if (error) throw error;
+      if (inbox) return res.json({ leads: data.map(({ campaign_reply, ...lead }) => ({
+        ...lead, campaign_reply_type: campaignInboxReplyType(campaign_reply, lead.campaign_untracked),
+      })) });
       return res.json(campaign === null ? { campaigns: data } : { report: data });
     }
 
@@ -159,6 +164,15 @@ module.exports = async (req, res) => {
   }
 };
 
+function campaignInboxReplyType(reply, untracked) {
+  if (untracked) return "Untracked";
+  if (!reply) return "No response";
+  const text = reply.trim().toLowerCase().replace(/[.!?]+$/, "").trim();
+  if (/^(?:please\s+)?(?:stop(?: (?:messaging|contacting) me| sending (?:me )?messages)?|unsubscribe(?: me)?|opt[ -]out)$/.test(text)) return "Opted out";
+  if (/^no(?:[ ,]+thanks)?$|\b(?:not interested|nahi chahiye|don't want)\b/.test(text)) return "Not interested";
+  if (/^(yes\b|haan?\b|हाँ|हां)|\b(?:interested|demo|pricing|schedule|price|details)\b/.test(text)) return "Interested";
+  return "Free text";
+}
 
 async function runBulkCampaign(sb, user, payload, res) {
   const {

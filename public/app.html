@@ -175,12 +175,16 @@
           </div>
           <input id="chat-search" type="search" aria-label="Search chats" placeholder="Search chats" class="w-full px-3.5 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white" />
 
+          <label class="inbox-campaign-filter">Campaign
+            <select id="inbox-campaign-select"><option value="">All campaigns</option></select>
+          </label>
           <div class="inbox-filters">
             <label>Campaign replies
               <select id="reply-type-filters">
                 <option value="All">All chats</option><option value="Interested">Interested</option>
                 <option value="Free text">Free text</option><option value="Not interested">Not interested</option>
                 <option value="Opted out">Opted out</option><option value="No response">No response</option>
+                <option value="Untracked" hidden>Untracked</option>
               </select>
             </label>
             <label>Chat status
@@ -190,6 +194,7 @@
               </select>
             </label>
           </div>
+          <p id="inbox-campaign-status" class="hidden inbox-sync" role="status"></p>
         </div>
         <div id="chat-lead-list" class="max-h-48 lg:max-h-none flex-1 overflow-y-auto divide-y divide-slate-100"></div>
       </aside>
@@ -390,7 +395,10 @@
     </section>
 
     <section id="view-campaign" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
-      <button id="btn-campaign-back" type="button" class="workflow-control">← Regular dashboard</button>
+      <div class="flex flex-wrap gap-2">
+        <button id="btn-campaign-back" type="button" class="workflow-control">← Regular dashboard</button>
+        <button id="btn-campaign-inbox" type="button" class="workflow-control">View campaign chats</button>
+      </div>
       <header>
         <h1 id="campaign-report-title" class="text-2xl font-bold text-slate-900 break-words"></h1>
         <p id="campaign-report-status" class="mt-1 text-sm text-slate-600" role="status"></p>
@@ -972,6 +980,10 @@
     const signupRequested = authQuery.get("signup") === "1" && !inviteCode;
     const workspaceId = signupRequested ? null : authQuery.get("workspace");
     let selectedCampaign = authQuery.get("campaign")?.slice(0, 100) || "";
+    let inboxCampaign = authQuery.get("inbox_campaign")?.slice(0, 100) || "";
+    const inboxCampaignCache = new Map();
+    const chatDrafts = new Map();
+    let inboxCampaignRequest = null;
     let campaignCatalog = [];
     let catalogToken = null;
     let catalogReadAt = 0;
@@ -1101,6 +1113,10 @@
       clearVoiceDraft();
       clearVoicePlayback();
       state.token = null; state.user = null; state.leads = []; state.activeLeadId = null;
+      inboxCampaignCache.clear();
+      inboxCampaignRequest = null;
+      chatDrafts.clear();
+      document.getElementById("chat-input").value = "";
       state.dashboardSelection = null;
       campaignCatalog = [];
       renderCampaignCatalog();
@@ -1552,7 +1568,7 @@
       failedFilter.disabled = !campaignDelivery;
       if (!campaignDelivery) failedFilter.checked = false;
       document.getElementById("sheet-download-failed").disabled = !campaignDelivery || !retryableFailedLeads().length;
-      const currentLead = state.leads.find(lead => lead.id === state.activeLeadId);
+      const currentLead = getChatLead(state.activeLeadId);
       if (currentLead) refreshReplyWindow(currentLead);
       if (JSON.stringify({ ...previousUser, beta_message_quota: undefined }) !== JSON.stringify({ ...user, beta_message_quota: undefined }) ||
           document.getElementById("app-shell").classList.contains("hidden")) {
@@ -1560,6 +1576,7 @@
       }
       document.getElementById("sheet-synced-label").textContent = `Synced ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
       renderChatList();
+      if (state.activeTab === "chat") loadInboxCampaign();
       if (state.activeTab === "dashboard") renderDashboard();
       if (state.activeTab === "sheet") renderSheet();
       loadCampaignCatalog();
@@ -1589,11 +1606,131 @@
         : `<div class="py-6 text-center text-slate-400">No category asset kits yet. Add Physics, UPSC, GPSC, or General above!</div>`;
     }
 
+    function inboxKey() {
+      return JSON.stringify([inboxCampaign, document.getElementById("campaign-send-date").value]);
+    }
+
+    function inboxLeads() {
+      return inboxCampaign ? inboxCampaignCache.get(inboxKey()) || [] : state.leads;
+    }
+
+    function inboxReplyType(lead) {
+      return (inboxCampaign ? lead.campaign_reply_type : lead.reply_type) || "No response";
+    }
+
+    function getChatLead(id) {
+      return state.leads.find(lead => lead.id === id) || inboxLeads().find(lead => lead.id === id);
+    }
+
+    function saveChatDraft() {
+      if (!state.activeLeadId) return;
+      const text = document.getElementById("chat-input").value;
+      if (text) chatDrafts.set(state.activeLeadId, text);
+      else chatDrafts.delete(state.activeLeadId);
+    }
+
+    function resetChatSelection() {
+      saveChatDraft();
+      state.activeLeadId = null;
+      setMobileThread(false);
+      clearVoiceDraft();
+      clearVoicePlayback();
+      clearPdfSelection();
+      document.getElementById("chat-composer").classList.add("hidden");
+      document.getElementById("btn-toggle-details").classList.add("hidden");
+      document.getElementById("chat-active-status-pill").classList.add("hidden");
+      document.getElementById("chat-active-avatar").textContent = "--";
+      document.getElementById("chat-active-name").textContent = "No conversation selected";
+      document.getElementById("chat-active-meta").textContent = "Select a conversation to view the chat.";
+      const messages = document.getElementById("chat-messages");
+      delete messages.dataset.leadId;
+      messages.replaceChildren();
+    }
+
+    function renderInboxCampaignOptions() {
+      const select = document.getElementById("inbox-campaign-select");
+      const signature = JSON.stringify([campaignCatalog.map(item => [item.key, item.name]), inboxCampaign]);
+      if (select.dataset.signature === signature) return;
+      select.dataset.signature = signature;
+      const options = campaignCatalog.map(item => new Option(item.name, item.key));
+      if (inboxCampaign && !campaignCatalog.some(item => item.key === inboxCampaign)) {
+        options.push(new Option(inboxCampaign, inboxCampaign));
+      }
+      select.replaceChildren(new Option("All campaigns", ""), ...options);
+      select.value = inboxCampaign;
+    }
+
+    function setInboxCampaign(campaign) {
+      if (campaign === inboxCampaign) return;
+      resetChatSelection();
+      inboxCampaign = campaign;
+      const replies = document.getElementById("reply-type-filters");
+      if (state.replyTypeFilter === "Untracked") state.replyTypeFilter = "All";
+      replies.value = state.replyTypeFilter;
+      if (state.activeTab === "chat") {
+        const url = new URL(location.href);
+        if (campaign) url.searchParams.set("inbox_campaign", campaign);
+        else url.searchParams.delete("inbox_campaign");
+        history.replaceState(history.state, "", url);
+      }
+      renderInboxCampaignOptions();
+      renderChatList();
+      setInboxCampaignStatus("");
+      loadInboxCampaign();
+    }
+
+    function setInboxCampaignStatus(text) {
+      const status = document.getElementById("inbox-campaign-status");
+      status.textContent = text;
+      status.classList.toggle("hidden", !text);
+    }
+
+    async function loadInboxCampaign() {
+      if (!inboxCampaign || !state.token || state.activeTab !== "chat") return;
+      const key = inboxKey();
+      const previous = inboxCampaignRequest;
+      if (previous?.key === key && previous.token === state.token) return previous.promise;
+      const [campaign, date] = JSON.parse(key);
+      const query = new URLSearchParams({ action: "campaign_inbox", campaign });
+      if (date) query.set("day", date);
+      if (!inboxCampaignCache.has(key)) setInboxCampaignStatus("Loading campaign chats…");
+      const request = { key, token: state.token, revision: leadStateRevision };
+      inboxCampaignRequest = request;
+      const isCurrent = () => inboxCampaignRequest === request && request.token === state.token &&
+        request.revision === leadStateRevision && inboxKey() === key && state.activeTab === "chat";
+      request.promise = (async () => {
+        try {
+          const { leads } = await apiFetch(`/api/leads?${query}`);
+          if (!isCurrent()) return;
+          const before = inboxCampaignCache.get(key) || [];
+          inboxCampaignCache.delete(key);
+          inboxCampaignCache.set(key, leads || []);
+          if (inboxCampaignCache.size > 8) inboxCampaignCache.delete(inboxCampaignCache.keys().next().value);
+          setInboxCampaignStatus("");
+          renderChatList();
+          const id = state.activeLeadId;
+          const open = !mobileWorkspace.matches || document.getElementById("app-shell").dataset.mobileThread === "true";
+          const active = (leads || []).find(lead => lead.id === id);
+          if (open && active) {
+            refreshReplyWindow(getChatLead(id));
+            if (active.unread_count || active.updated_at !== before.find(lead => lead.id === id)?.updated_at) {
+              await refreshChatMessages(id);
+            }
+          }
+        } catch {
+          if (isCurrent()) setInboxCampaignStatus("Could not refresh campaign chats. Retrying shortly.");
+        } finally {
+          if (inboxCampaignRequest === request) inboxCampaignRequest = null;
+        }
+      })();
+      return request.promise;
+    }
+
     function renderChatList() {
-      const leads = state.leads;
+      const leads = inboxLeads();
       const replyCounts = new Map();
       for (const lead of leads) {
-        const type = lead.reply_type || "No response";
+        const type = inboxReplyType(lead);
         replyCounts.set(type, (replyCounts.get(type) || 0) + 1);
       }
       for (const option of document.getElementById("reply-type-filters").options) {
@@ -1601,37 +1738,40 @@
         const label = option.value === "All" ? "All chats" : option.value;
         const text = `${label} · ${total.toLocaleString("en-IN")}`;
         if (option.textContent !== text) option.textContent = text;
+        if (option.value === "Untracked") option.hidden = !inboxCampaign || (!total && state.replyTypeFilter !== "Untracked");
       }
 
-      const unreadTotal = leads.reduce((s, l) => s + Number(l.unread_count || 0), 0);
+      const unreadTotal = state.leads.reduce((s, l) => s + Number(l.unread_count || 0), 0);
       const badge = document.getElementById("nav-unread-badge");
       badge.textContent = unreadTotal;
       badge.classList.toggle("hidden", unreadTotal === 0);
 
       const q = document.getElementById("chat-search").value.toLowerCase().trim();
       const filtered = leads.filter(l => {
-        if (state.replyTypeFilter !== "All" && (l.reply_type || "No response") !== state.replyTypeFilter) return false;
+        if (state.replyTypeFilter !== "All" && inboxReplyType(l) !== state.replyTypeFilter) return false;
         if (state.ticketStateFilter === "Unread" && !(l.unread_count > 0)) return false;
         if (["Pending", "Resolved", "Failed"].includes(state.ticketStateFilter) && l.ticket_state !== state.ticketStateFilter) return false;
         if (!q) return true;
-        return l.name.toLowerCase().includes(q) || l.phone.includes(q) || (l.last_message || "").toLowerCase().includes(q) ||
+        const preview = inboxCampaign ? l.campaign_preview : l.last_message;
+        return l.name.toLowerCase().includes(q) || l.phone.includes(q) || (preview || "").toLowerCase().includes(q) ||
           (l.tags || []).some(tag => tag.includes(q));
       });
 
       const listEl = document.getElementById("chat-lead-list");
-      listEl.innerHTML = filtered.length
+      const previousFocus = listEl.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+      const markup = filtered.length
         ? filtered.map(l => `
           <button data-action="select-chat" data-id="${l.id}" class="w-full text-left px-4 py-3 hover:bg-slate-50 transition flex items-start gap-3 ${l.id === state.activeLeadId ? "bg-indigo-50/70" : ""}">
             <div class="w-9 h-9 rounded-full ${avatarColor(l.id)} font-semibold text-xs flex items-center justify-center shrink-0 mt-0.5">${escapeHtml(avatarDigits(l.phone))}</div>
             <div class="flex-1 min-w-0">
               <div class="flex items-center justify-between gap-2">
                 <span class="font-semibold text-sm text-slate-900 truncate">${escapeHtml(l.name)}</span>
-                <span class="text-[11px] text-slate-400 shrink-0">${escapeHtml(fmtTime(l.updated_at))}</span>
+                <span class="text-[11px] text-slate-400 shrink-0">${escapeHtml(fmtTime(inboxCampaign ? l.campaign_activity_at : l.updated_at))}</span>
               </div>
-              <div class="text-xs text-slate-500 truncate mt-0.5">${escapeHtml(l.last_message || "No reply yet")}</div>
+              <div class="text-xs text-slate-500 truncate mt-0.5">${escapeHtml((inboxCampaign ? l.campaign_preview : l.last_message) || (l.campaign_untracked ? "Older campaign contact" : "No reply yet"))}</div>
               <div class="flex items-center justify-between mt-1.5">
                 <div class="flex items-center gap-1">
-                  <span class="text-[10px] font-medium px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">${escapeHtml(l.reply_type || "No response")}</span>
+                  <span class="text-[10px] font-medium px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">${escapeHtml(inboxReplyType(l))}</span>
                   ${l.detected_category ? `<span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">${escapeHtml(l.detected_category)}</span>` : ""}
                 </div>
                 ${l.unread_count > 0 ? `<span class="bg-indigo-600 text-white text-[10px] font-bold px-1.5 rounded-full">${l.unread_count}</span>` : ""}
@@ -1639,7 +1779,11 @@
             </div>
           </button>
         `).join("")
-        : `<div class="p-8 text-center text-xs text-slate-400">No conversations yet.</div>`;
+        : `<div class="p-8 text-center text-xs text-slate-400">${inboxCampaign && !inboxCampaignCache.has(inboxKey()) ? "" : "No matching conversations."}</div>`;
+      if (listEl.renderedMarkup === markup) return;
+      listEl.renderedMarkup = markup;
+      listEl.innerHTML = markup;
+      if (previousFocus) listEl.querySelector(`[data-id="${previousFocus}"]`)?.focus({ preventScroll: true });
     }
 
     function setComposerMode(mode) {
@@ -1671,10 +1815,12 @@
     }
 
     async function openChatThread(leadId) {
-      const lead = state.leads.find(l => l.id === leadId);
+      const lead = getChatLead(leadId);
       if (!lead) return;
       const switching = leadId !== state.activeLeadId;
       if (switching) {
+        saveChatDraft();
+        document.getElementById("chat-input").value = chatDrafts.get(leadId) || "";
         clearVoiceDraft(); clearVoicePlayback(); clearPdfSelection();
         document.getElementById("chat-ai-preview").classList.add("hidden");
         document.getElementById("chat-ai-use").classList.add("hidden");
@@ -1717,7 +1863,7 @@
     }
 
     async function selectChatThread(leadId) {
-      if (!state.leads.some(lead => lead.id === leadId)) return;
+      if (!getChatLead(leadId)) return;
       if (mobileWorkspace.matches) {
         const messages = document.getElementById("chat-messages");
         if (messages.dataset.leadId !== String(leadId)) {
@@ -1741,6 +1887,8 @@
       state.messagesByLead[leadId] = messages;
       const lead = state.leads.find(l => l.id === leadId);
       if (lead) lead.unread_count = 0;
+      const scopedLead = inboxLeads().find(item => item.id === leadId);
+      if (scopedLead) scopedLead.unread_count = 0;
 
       const box = document.getElementById("chat-messages");
       if (sameMessages && box.dataset.leadId === String(leadId)) { renderChatList(); return; }
@@ -1915,6 +2063,7 @@
     function renderCampaignCatalog() {
       const list = document.getElementById("campaign-nav-list");
       const signature = JSON.stringify([campaignCatalog, selectedCampaign]);
+      renderInboxCampaignOptions();
       if (list.dataset.signature === signature) return;
       list.dataset.signature = signature;
       document.getElementById("campaign-nav-count").textContent = campaignCatalog.length || "";
@@ -2062,6 +2211,8 @@
       const url = new URL(location.href);
       if (tab === "chat") url.searchParams.set("view", "inbox");
       else url.searchParams.delete("view");
+      if (tab === "chat" && inboxCampaign) url.searchParams.set("inbox_campaign", inboxCampaign);
+      else url.searchParams.delete("inbox_campaign");
       if (tab === "campaign") url.searchParams.set("campaign", selectedCampaign);
       else {
         url.searchParams.delete("campaign");
@@ -2078,7 +2229,10 @@
       document.getElementById("workspace-content").scrollTop = 0;
       if (tab === "dashboard") renderDashboard();
       if (tab === "sheet") renderSheet();
-      if (tab === "chat") renderChatList();
+      if (tab === "chat") {
+        renderChatList();
+        loadInboxCampaign();
+      }
       if (tab === "ai") {
         const targetPanel = document.getElementById(destination)?.closest("[data-ai-panel]");
         if (targetPanel) selectAiSection(targetPanel.dataset.aiPanel);
@@ -2635,7 +2789,7 @@
           if (await acceptTeamInvite()) return;
           await refreshData();
           switchTab(initialWorkspaceTab());
-          if (state.activeTab === "chat" && !mobileWorkspace.matches && state.leads.length) await openChatThread(state.leads[0].id);
+          if (state.activeTab === "chat" && !inboxCampaign && !mobileWorkspace.matches && state.leads.length) await openChatThread(state.leads[0].id);
           loadMetaTemplates(true);
           if (mode === "register" && !state.user.team_role) openAiOnboarding(true);
           else if (!state.user.team_role && !state.user.meta_configured) openModal("modal-meta-setup");
@@ -2740,7 +2894,7 @@ Regards,
         const button = e.target.closest(".nav-tab");
         if (!button) return;
         switchTab(button.dataset.tab);
-        if (button.dataset.tab === "chat" && !mobileWorkspace.matches && !state.activeLeadId && state.leads.length) {
+        if (button.dataset.tab === "chat" && !inboxCampaign && !mobileWorkspace.matches && !state.activeLeadId && state.leads.length) {
           selectChatThread(state.leads[0].id);
         }
       });
@@ -2761,6 +2915,10 @@ Regards,
         switchTab("campaign");
       });
       document.getElementById("btn-campaign-back").addEventListener("click", () => switchTab("dashboard"));
+      document.getElementById("btn-campaign-inbox").addEventListener("click", () => {
+        setInboxCampaign(selectedCampaign);
+        switchTab("chat");
+      });
       const shell = document.getElementById("app-shell");
       try { shell.dataset.sidebarCollapsed = String(localStorage.getItem(sidebarPreferenceKey) === "true"); } catch {}
       setWorkspaceMenu(false);
@@ -2830,6 +2988,11 @@ Regards,
           document.getElementById("campaign-report-status").textContent = "Loading campaign results…";
           loadCampaignReport(true);
         }
+        if (state.activeTab === "chat" && inboxCampaign) {
+          resetChatSelection();
+          renderChatList();
+          loadInboxCampaign();
+        }
         refreshData().catch(error => showToast(error.message));
       };
       campaignDate.addEventListener("change", refreshCampaignDate);
@@ -2844,6 +3007,7 @@ Regards,
       document.getElementById("btn-sheet-export").addEventListener("click", downloadExcel);
       document.getElementById("bulk-send-toggle").addEventListener("change", e => document.getElementById("bulk-tpl-fields").classList.toggle("hidden", !e.target.checked));
 
+      document.getElementById("inbox-campaign-select").addEventListener("change", event => setInboxCampaign(event.target.value));
       document.getElementById("reply-type-filters").addEventListener("change", e => {
         state.replyTypeFilter = e.target.value;
         renderChatList();
@@ -2902,7 +3066,7 @@ Regards,
         input.focus();
       });
       document.getElementById("chat-ai-toggle").addEventListener("click", async event => {
-        const lead = state.leads.find(item => item.id === state.activeLeadId);
+        const lead = getChatLead(state.activeLeadId);
         if (!lead) return;
         const token = state.token;
         const button = event.currentTarget;
@@ -2915,6 +3079,10 @@ Regards,
           if (token !== state.token) return;
           leadStateRevision++;
           state.leads = state.leads.map(item => item.id === updated.id ? { ...item, ...updated } : item);
+          for (const scoped of inboxCampaignCache.values()) {
+            const item = scoped.find(row => row.id === updated.id);
+            if (item) Object.assign(item, updated);
+          }
           if (state.activeLeadId === lead.id) {
             document.getElementById("det-ai-paused").checked = Boolean(updated.ai_paused);
             refreshReplyWindow(updated);
@@ -3007,7 +3175,7 @@ Regards,
         const segment = e.target.closest("[data-dashboard-group]");
         if (segment) selectDashboardSegment(segment.dataset.dashboardGroup, segment.dataset.dashboardValue);
         const chat = e.target.closest("[data-action='open-chat']");
-        if (chat) { switchTab("chat"); selectChatThread(Number(chat.dataset.id)); }
+        if (chat) { setInboxCampaign(""); switchTab("chat"); selectChatThread(Number(chat.dataset.id)); }
       });
       document.getElementById("dashboard-segment-clear").addEventListener("click", () => {
         state.dashboardSelection = null;
@@ -3053,7 +3221,7 @@ Regards,
       document.getElementById("sheet-tbody").addEventListener("click", async e => {
         const b = e.target.closest("[data-action]"); if (!b) return;
         const id = Number(b.dataset.id);
-        if (b.dataset.action === "open-chat") { switchTab("chat"); await selectChatThread(id); }
+        if (b.dataset.action === "open-chat") { setInboxCampaign(""); switchTab("chat"); await selectChatThread(id); }
         else if (b.dataset.action === "delete-lead") { await apiFetch(`/api/leads?id=${id}`, { method: "DELETE" }); await refreshData(); showToast("Deleted"); }
       });
 
@@ -3409,7 +3577,7 @@ Regards,
           history.replaceState(null, "", location.pathname + location.search);
           showToast("Your team access ended. You are in your own workspace.");
         }
-        if (state.activeTab === "chat" && !mobileWorkspace.matches && state.leads.length) await openChatThread(state.leads[0].id);
+        if (state.activeTab === "chat" && !inboxCampaign && !mobileWorkspace.matches && state.leads.length) await openChatThread(state.leads[0].id);
         loadMetaTemplates(true);
       } catch (e) {
         if (state.token) document.getElementById("auth-restore-status").textContent = "Could not check your session. Retrying…";
@@ -3429,7 +3597,7 @@ Regards,
           }
           const previousLead = state.leads.find(lead => lead.id === leadId);
           await refreshData();
-          if (token !== state.token || state.activeTab !== "chat" || leadId !== state.activeLeadId) return;
+          if (token !== state.token || state.activeTab !== "chat" || inboxCampaign || leadId !== state.activeLeadId) return;
           if (mobileWorkspace.matches && document.getElementById("app-shell").dataset.mobileThread !== "true") return;
           const activeLead = state.leads.find(lead => lead.id === leadId);
           if (activeLead && (activeLead.unread_count > 0 || activeLead.updated_at !== previousLead?.updated_at ||

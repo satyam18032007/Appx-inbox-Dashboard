@@ -292,8 +292,8 @@
 .inbox-controls { display: grid; gap: 11px; }
 .inbox-sync { margin-top: 1px; color: var(--workspace-muted); font-size: 11px; }
 .inbox-filters { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 8px; }
-.inbox-filters label { display: grid; gap: 3px; color: var(--workspace-muted); font-size: 11px; font-weight: 600; }
-.inbox-filters select {
+.inbox-filters label, .inbox-campaign-filter { display: grid; gap: 3px; color: var(--workspace-muted); font-size: 11px; font-weight: 600; }
+:is(.inbox-filters, .inbox-campaign-filter) select {
   width: 100%;
   min-width: 0;
   min-height: 36px;
@@ -305,6 +305,7 @@
   font-size: 12px;
 }
 .inbox-filters select:has(option:not([value="All"]):checked) { border-color: var(--workspace-accent-text); }
+.inbox-campaign-filter select:has(option:not([value=""]):checked) { border-color: var(--workspace-accent-text); }
 #chat-messages { min-height: 0; max-height: none; overflow-wrap: anywhere; overscroll-behavior: contain; }
 #chat-composer:not(.hidden) { display: flex; flex-direction: column; flex: none; max-height: 56%; }
 .chat-compose-options { min-height: 0; overflow: auto; overscroll-behavior: contain; }

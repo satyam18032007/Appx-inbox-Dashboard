@@ -32,6 +32,7 @@ Apply `automation_schema.sql` before deploying **Automations**. Owners can descr
 Apply `inbox_ai_schema.sql` for Inbox AI drafts, reply language and conversation limits, plus first-message and contact-tag workflow rules. Workspace owners and operators can draft a reply or pause and resume AI from the conversation.
 
 Apply `campaign_analytics_schema.sql` before deploying campaign reports. Bulk sends with the same campaign label share a report. The default AppX marketing label is regular outreach. Older contact labels appear in the sidebar with limited history because historical messages lack campaign attribution.
+Apply `campaign_inbox_schema.sql` after it for campaign-scoped Inbox filters.
 
 The product landing page is at `/` and the workspace is at `/app`. From **Automations**, owners can draft a WhatsApp reply-button menu, test each choice, and activate the approved version. Button replies are scoped to the active workflow version and the original conversation.
 
