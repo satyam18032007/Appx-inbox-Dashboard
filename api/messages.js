@@ -311,6 +311,7 @@ module.exports = async (req, res) => {
     return res.status(405).json({ error: "Method not allowed" });
   } catch (err) {
     if (res.headersSent || res.destroyed) return;
+    if (err.code === "BETA_MESSAGE_LIMIT") return res.status(429).json({ error: err.message, code: err.code });
     if (err.code === "GEMINI_UNAVAILABLE") return res.status(503).json({ error: err.message, code: err.code });
     if (err.metaCode === 131070) {
       return res.status(409).json({ error: "Another app controls this chat. Ask the workspace owner to take control.", code: 131070 });

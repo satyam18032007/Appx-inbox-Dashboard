@@ -72,6 +72,29 @@
 #ai-onboard-dialog button:disabled { opacity: .5; cursor: default; }
 #ai-onboard-answer { min-height: 116px; resize: vertical; }
 
+#auth-screen {
+  --appx-primary: #08634c;
+  --appx-primary-hover: #064f3c;
+  background: radial-gradient(ellipse at 15% 15%, #c9f0dcbd, transparent 55%),
+    linear-gradient(135deg, #e9f7ef, #fcfffd);
+}
+#auth-screen > div { border-color: #c6e2d3; box-shadow: 0 24px 67px #153b2920; }
+#auth-screen .appx-topbar { background: #0c4133; }
+#auth-screen .appx-topbar > div:first-child { background: #d4f4df; color: #0c4133; }
+#auth-screen .appx-topbar .text-violet-200 { color: #d1ece0; }
+#auth-mode-tabs { background: #eaf6ef; }
+#auth-mode-tabs [aria-pressed="true"] { color: #075b45; }
+#auth-screen input { border-color: #bed4c7; }
+#auth-screen :is(input, button, a):focus-visible { outline: 2px solid #18765b; outline-offset: 2px; }
+#auth-existing-workspace { color: #085b47; }
+.auth-password-field { position: relative; }
+.auth-password-field input { padding-right: 70px; }
+.auth-password-field button { position: absolute; right: 4px; top: 4px; bottom: 4px; min-width: 56px; padding: 0 7px; border-radius: 6px; color: #085b47; background: #edf7f0; font-size: 12px; font-weight: 600; }
+.auth-trial-summary { color: #4b6359; font-size: 12px; text-align: center; }
+.workspace-message-allowances { display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 0 22px 6px; }
+.workspace-usage { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 9px; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 4px 8px; font-size: 11px; }
+.workspace-usage progress { width: 66px; height: 7px; accent-color: var(--appx-primary); }
+
 @media (min-width: 1024px) {
   #app-shell { height: 100dvh; }
   #app-shell[data-sidebar-collapsed="true"]:not(.hidden) { grid-template-columns: minmax(0, 1fr); }
@@ -90,4 +113,5 @@
   .workspace-header { position: sticky; top: 0; z-index: 30; }
   .workspace-destination { scroll-margin-top: 125px; }
   .workspace-header-main, .workspace-filters, .workspace-footer { padding-left: 14px; padding-right: 14px; }
+  .workspace-message-allowances { padding-left: 14px; padding-right: 14px; }
 }

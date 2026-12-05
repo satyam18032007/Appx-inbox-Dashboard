@@ -77,8 +77,8 @@ module.exports = async (req, res) => {
     }
 
     if (action === "register") {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || typeof password !== "string" || password.length < 10) {
-        return res.status(400).json({ error: "A valid email and a password of at least 10 characters are required." });
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || typeof password !== "string" || password.length < 6) {
+        return res.status(400).json({ error: "A valid email and a password of at least 6 characters are required." });
       }
       const verifyToken = `appx_${crypto.randomBytes(6).toString("hex")}`;
       const { data: created, error: cErr } = await sb
@@ -89,6 +89,7 @@ module.exports = async (req, res) => {
           password_hash: hashPassword(String(password)),
           verify_token: verifyToken,
           graph_version: "v21.0",
+          beta_message_limit: 500,
         })
         .select("*")
         .single();

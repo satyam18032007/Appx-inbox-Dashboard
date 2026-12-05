@@ -1,9 +1,27 @@
 const { getSupabase, requireUser, sanitizeUser, verifyMetaCredentials } = require("./_lib");
 
+const META_LIMITS = { TIER_50: 50, TIER_250: 250, TIER_2K: 2000, TIER_10K: 10000, TIER_100K: 100000 };
+
 module.exports = async (req, res) => {
   try {
-    const user = await requireUser(req, res, "meta");
+    const readingLimits = req.method === "GET" && req.query.action === "limits";
+    const user = await requireUser(req, res, readingLimits ? "meta_limits" : "meta");
     if (!user) return;
+    if (readingLimits) {
+      if (!user.whatsapp_token || !/^\d{1,30}$/.test(user.waba_id || "")) return res.json({ status: "unconfigured" });
+      const url = `https://graph.facebook.com/v27.0/${user.waba_id}?fields=whatsapp_business_manager_messaging_limit`;
+      try {
+        const response = await fetch(url, {
+          headers: { Authorization: `Bearer ${user.whatsapp_token}` },
+          signal: AbortSignal.timeout(5000),
+        });
+        const tier = response.ok ? (await response.json()).whatsapp_business_manager_messaging_limit : null;
+        if (tier === "TIER_UNLIMITED") return res.json({ status: "unlimited" });
+        if (typeof tier === "string" && Object.hasOwn(META_LIMITS, tier)) return res.json({ status: "limited", recipients: META_LIMITS[tier] });
+        if (tier === "UNTIERED") return res.json({ status: "untiered" });
+      } catch {}
+      return res.json({ status: "unavailable" });
+    }
 
     if (req.method !== "PUT") {
       return res.status(405).json({ error: "Method not allowed" });

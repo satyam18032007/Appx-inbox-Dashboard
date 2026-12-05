@@ -51,7 +51,7 @@ function sameOrigin(req) {
 const BETA_EXPIRED_MESSAGE = "Your free beta has ended. You can still view your workspace, export your data and send feedback.";
 
 function isBetaExpired(user, now = Date.now()) {
-  return Boolean(user.beta_ends_at && Date.parse(user.beta_ends_at) <= now);
+  return Boolean(user.beta_message_limit == null && user.beta_ends_at && Date.parse(user.beta_ends_at) <= now);
 }
 
 function checkWorkspaceAccess(req, res, user, scope) {
@@ -103,7 +103,7 @@ async function requireUser(req, res, scope) {
   const { data: member, error } = await sb.from("team_access").select("role")
     .eq("owner_id", workspace).eq("member_id", user.id).maybeSingle();
   if (error) throw error;
-  const canRead = ["auth", "leads", "messages"].includes(scope) && req.method === "GET";
+  const canRead = ["auth", "leads", "messages", "meta_limits"].includes(scope) && req.method === "GET";
   const canOperate = member?.role === "operator" && (
     (scope === "messages" && req.method === "POST") ||
     (scope === "leads" && (req.method === "PATCH" || (req.method === "POST" && !req.query.action))) ||
@@ -120,12 +120,16 @@ async function requireUser(req, res, scope) {
 }
 
 function sanitizeUser(u) {
+  const quota = u.beta_message_limit == null ? null : {
+    limit: u.beta_message_limit, used: u.beta_messages_used, pending: u.beta_messages_pending,
+  };
   if (u.team_role) {
     return {
       id: u.id, name: u.name, email: u.member_name, team_role: u.team_role,
       meta_configured: Boolean(u.whatsapp_token && u.phone_number_id),
       beta_ends_at: u.beta_ends_at || null,
       beta_expired: isBetaExpired(u),
+      beta_message_quota: quota,
       workspace_preferences: u.workspace_preferences || {},
     };
   }
@@ -135,6 +139,7 @@ function sanitizeUser(u) {
     email: u.email,
     beta_ends_at: u.beta_ends_at || null,
     beta_expired: isBetaExpired(u),
+    beta_message_quota: quota,
     workspace_preferences: u.workspace_preferences || {},
     phone_number_id: u.phone_number_id || "",
     waba_id: u.waba_id || "",
@@ -330,19 +335,44 @@ async function sendMetaWhatsApp({
     };
   }
 
+  let quotaDb, slot;
+  if (user.beta_message_limit != null) {
+    quotaDb = getSupabase();
+    const reservation = await quotaDb.rpc("appx_reserve_beta_send", { p_user: user.id });
+    if (reservation.error) throw new Error("AppX could not check your free message balance. Try again.");
+    if (!reservation.data) {
+      const error = new Error("Your 500-message free beta allowance has been reached or is fully reserved.");
+      error.code = "BETA_MESSAGE_LIMIT";
+      throw error;
+    }
+    slot = reservation.data;
+  }
+  const settle = async accepted => {
+    if (!slot) return;
+    try {
+      const result = await quotaDb.rpc("appx_settle_beta_send", { p_user: user.id, p_slot: slot, p_accepted: accepted });
+      if (result.error) console.error("Could not settle the AppX message counter", result.error.code);
+    } catch (error) {
+      console.error("Could not settle the AppX message counter", error.name);
+    }
+  };
   const resp = await fetch(url, {
     method: "POST",
     headers: { Authorization: `Bearer ${user.whatsapp_token}`, "Content-Type": "application/json" },
     body: JSON.stringify(payload),
     signal,
   });
-  const data = await resp.json();
+  const data = await resp.json().catch(() => null);
   if (!resp.ok) {
+    if (resp.status >= 400 && resp.status < 500 && data?.error) await settle(false);
     const error = new Error(data?.error?.message || `Meta WhatsApp API error (${resp.status})`);
     error.metaCode = Number(data?.error?.code) || undefined;
     throw error;
   }
-  return data?.messages?.[0]?.id || "";
+  const id = data?.messages?.[0]?.id || "";
+  if (id) await settle(true);
+  else if (slot) throw new Error("WhatsApp did not confirm the send. Its message slot is reserved.");
+  return id;
 }
 
 function renderTemplateText(template, values) {

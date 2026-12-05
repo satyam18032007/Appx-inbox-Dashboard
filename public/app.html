@@ -47,8 +47,8 @@
 
       <div class="p-6 space-y-4">
         <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-lg text-sm font-medium" id="auth-mode-tabs">
-          <button type="button" data-auth-mode="login" class="auth-mode-btn py-1.5 rounded-md bg-white text-slate-900 shadow-sm">Sign In</button>
-          <button type="button" data-auth-mode="register" class="auth-mode-btn py-1.5 rounded-md text-slate-600">Create Account</button>
+          <button type="button" data-auth-mode="login" aria-pressed="true" class="auth-mode-btn py-1.5 rounded-md bg-white text-slate-900 shadow-sm">Sign In</button>
+          <button type="button" data-auth-mode="register" aria-pressed="false" class="auth-mode-btn py-1.5 rounded-md text-slate-600">Create Account</button>
         </div>
 
         <form id="auth-form" class="space-y-3 text-sm">
@@ -61,11 +61,15 @@
             <input name="email" type="email" required placeholder="you@company.com" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Password</label>
-            <input name="password" type="password" required placeholder="Password" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <label for="auth-password" class="block text-xs font-medium text-slate-600 mb-1">Password</label>
+            <div class="auth-password-field">
+              <input id="auth-password" name="password" type="password" autocomplete="current-password" required placeholder="Password" class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <button id="auth-password-toggle" type="button" aria-controls="auth-password">Show</button>
+            </div>
           </div>
           <div id="auth-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></div>
           <button id="auth-submit-btn" type="submit" class="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium transition">Sign In</button>
+          <p id="auth-trial-summary" class="hidden auth-trial-summary">Free beta includes 500 outgoing WhatsApp messages.</p>
           <a href="/app" id="auth-existing-workspace" class="hidden block text-center text-xs font-medium text-indigo-700 underline">Back to existing workspace</a>
         </form>
       </div>
@@ -134,6 +138,13 @@
             <span id="meta-status-dot" class="w-2 h-2 shrink-0 rounded-full bg-amber-400"></span>
             <span id="meta-status-label" class="truncate">Connect WhatsApp</span>
           </button>
+        </div>
+        <div class="workspace-message-allowances">
+          <div id="beta-message-usage" class="workspace-usage hidden">
+            <span id="beta-message-count" aria-live="polite"></span>
+            <progress id="beta-message-progress" aria-label="Free beta usage" max="500" value="0"></progress>
+          </div>
+          <div id="meta-message-limit" class="workspace-usage" title="Unique recipients you can initiate conversations with outside the customer-service window. Meta applies this to your entire portfolio in a rolling 24-hour period.">Meta 24h limit · Connect WhatsApp</div>
         </div>
         <div class="workspace-filters">
           <label for="campaign-send-date">Campaign send date (IST)</label>
@@ -991,6 +1002,40 @@
     }
 
     let aiSettingsRevision = 0;
+    let lastMetaLimitRead = 0;
+    let metaLimitWorkspace = null;
+
+    function renderMessageUsage(user) {
+      const usage = user.beta_message_quota;
+      document.getElementById("beta-message-usage").classList.toggle("hidden", !usage);
+      if (usage) {
+        const remaining = Math.max(0, usage.limit - usage.used - usage.pending);
+        const progress = document.getElementById("beta-message-progress");
+        progress.max = usage.limit;
+        progress.value = Math.min(usage.limit, usage.used);
+        document.getElementById("beta-message-count").textContent = `Free beta · ${usage.used}/${usage.limit} sent · ${remaining} left${usage.pending ? ` · ${usage.pending} awaiting confirmation` : ""}`;
+      }
+    }
+
+    async function refreshMetaLimit(user, force = false) {
+      const el = document.getElementById("meta-message-limit");
+      const workspace = `${user.id}:${user.meta_configured}:${user.waba_id || ""}`;
+      if (workspace !== metaLimitWorkspace) {
+        metaLimitWorkspace = workspace;
+        lastMetaLimitRead = 0;
+        el.textContent = user.meta_configured ? "Meta 24h limit · Checking…" : "Meta 24h limit · Connect WhatsApp";
+      }
+      if (!user.meta_configured || (!force && Date.now() - lastMetaLimitRead < 300000)) return;
+      lastMetaLimitRead = Date.now();
+      const token = state.token;
+      let value;
+      try {
+        const result = await apiFetch("/api/meta?action=limits");
+        value = result.status === "limited" ? `${result.recipients.toLocaleString()} recipients`
+          : { unlimited: "Unlimited", untiered: "Tier not assigned", unconfigured: "Connect a WhatsApp Business Account" }[result.status];
+      } catch {}
+      if (state.token === token && metaLimitWorkspace === workspace) el.textContent = `Meta 24h limit · ${value || "Unavailable"}`;
+    }
     let leadStateRevision = 0;
     let aiDraft = null;
     let aiOnboarding = null;
@@ -1087,6 +1132,7 @@
 
     function syncUserHeader() {
       if (!state.user) return;
+      renderMessageUsage(state.user);
       document.getElementById("auth-screen").classList.add("hidden");
       document.getElementById("app-shell").classList.remove("hidden");
       document.getElementById("user-pill").textContent = state.user.team_role
@@ -1135,7 +1181,8 @@
       document.getElementById("ai-test-message").placeholder = beta ? "e.g. Can you send me your catalog?" : "e.g. AppX kaise kaam karta hai?";
       if (beta) {
         const date = new Date(beta);
-        document.getElementById("beta-status").textContent = state.user.beta_expired
+        document.getElementById("beta-status").textContent = state.user.beta_message_quota ? "Free beta · No AppX charges"
+          : state.user.beta_expired
           ? "Free beta ended. Your data and feedback are still available."
           : `Free beta · Ends ${date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} · No AppX charges`;
       }
@@ -1388,13 +1435,16 @@
         : "";
       const previousUser = state.user;
       state.user = user; state.leads = leads || [];
+      renderMessageUsage(user);
+      refreshMetaLimit(user);
       const failedFilter = document.getElementById("sheet-failed-only");
       failedFilter.disabled = !campaignDelivery;
       if (!campaignDelivery) failedFilter.checked = false;
       document.getElementById("sheet-download-failed").disabled = !campaignDelivery || !retryableFailedLeads().length;
       const currentLead = state.leads.find(lead => lead.id === state.activeLeadId);
       if (currentLead) refreshReplyWindow(currentLead);
-      if (JSON.stringify(previousUser) !== JSON.stringify(user) || document.getElementById("app-shell").classList.contains("hidden")) {
+      if (JSON.stringify({ ...previousUser, beta_message_quota: undefined }) !== JSON.stringify({ ...user, beta_message_quota: undefined }) ||
+          document.getElementById("app-shell").classList.contains("hidden")) {
         syncUserHeader();
       }
       document.getElementById("sheet-synced-label").textContent = `Synced ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
@@ -2147,17 +2197,32 @@
           teamStatus.textContent = error.message;
         }
       });
+      const authPassword = document.getElementById("auth-password");
+      const authPasswordToggle = document.getElementById("auth-password-toggle");
+      function showAuthPassword(show) {
+        authPassword.type = show ? "text" : "password";
+        authPasswordToggle.textContent = show ? "Hide" : "Show";
+        authPasswordToggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
+      }
+      showAuthPassword(false);
+      authPasswordToggle.addEventListener("click", () => showAuthPassword(authPassword.type === "password"));
       document.getElementById("auth-mode-tabs").addEventListener("click", e => {
         const btn = e.target.closest(".auth-mode-btn");
         if (!btn || document.getElementById("auth-submit-btn").disabled) return;
         state.authMode = btn.dataset.authMode;
-        document.querySelectorAll(".auth-mode-btn").forEach(b => b.className = b.dataset.authMode === state.authMode ? "auth-mode-btn py-1.5 rounded-md bg-white text-slate-900 shadow-sm" : "auth-mode-btn py-1.5 rounded-md text-slate-600");
+        document.querySelectorAll(".auth-mode-btn").forEach(b => {
+          const selected = b.dataset.authMode === state.authMode;
+          b.setAttribute("aria-pressed", String(selected));
+          b.className = selected ? "auth-mode-btn py-1.5 rounded-md bg-white text-slate-900 shadow-sm" : "auth-mode-btn py-1.5 rounded-md text-slate-600";
+        });
         document.getElementById("auth-name-wrap").classList.toggle("hidden", state.authMode !== "register");
-        document.getElementById("auth-submit-btn").textContent = state.authMode === "register" ? "Start 15-day free beta" : "Sign In";
+        document.getElementById("auth-submit-btn").textContent = state.authMode === "register" ? "Start free beta" : "Sign In";
+        document.getElementById("auth-trial-summary").classList.toggle("hidden", state.authMode !== "register");
         const password = document.querySelector('#auth-screen input[name="password"]');
-        password.minLength = state.authMode === "register" ? 10 : 1;
-        password.placeholder = state.authMode === "register" ? "At least 10 characters" : "Password";
+        password.minLength = state.authMode === "register" ? 6 : 1;
+        password.placeholder = state.authMode === "register" ? "At least 6 characters" : "Password";
         password.autocomplete = state.authMode === "register" ? "new-password" : "current-password";
+        showAuthPassword(false);
         document.getElementById("auth-error").classList.add("hidden");
       });
 
@@ -2558,7 +2623,7 @@ Regards,
         const btn = document.getElementById("btn-save-meta"); btn.disabled = true; btn.textContent = "Verifying...";
         try {
           const res = await apiFetch("/api/meta", { method: "PUT", body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries())) });
-          state.user = res.user; syncUserHeader(); closeModal("modal-meta-setup");
+          state.user = res.user; syncUserHeader(); refreshMetaLimit(state.user, true); closeModal("modal-meta-setup");
           showToast(`Connected: ${res.meta_info.display_phone_number || "WhatsApp"}`);
         } catch (err) { errEl.textContent = err.message; errEl.classList.remove("hidden"); }
         finally { btn.disabled = false; btn.textContent = "Save & Verify Connection"; }

@@ -21,7 +21,7 @@ No MCP is required. You only need **2 free connections**:
 
 **Updating an existing deployment?** Run the updated `supabase_schema.sql` in the linked Supabase project before redeploying.
 
-For the free beta, apply `free_beta_schema.sql` after the base schema and before deploying. The database assigns new workspaces 15 days. Existing workspaces keep their current access. After expiry, outbound sends and automation stop. Owners can still view and export workspace data and submit feedback. Product operators can review tester submissions in the Supabase `beta_feedback` table.
+Apply `free_beta_schema.sql` after the base schema, followed by `beta_message_quota_schema.sql`. The beta gives each beta workspace an allowance of 500 outgoing messages and counts messages accepted by Meta. AppX reserves a slot before sending and releases it on a definitive rejection. An unconfirmed request holds a slot. Existing non-beta workspaces retain their plan. Product operators can review feedback in the Supabase `beta_feedback` table.
 
 Apply `workspace_preferences_schema.sql` before deploying the customizable workspace. Workspace owners can set the workspace name, logo, brand color and start page under **Customize workspace** in the sidebar.
 
