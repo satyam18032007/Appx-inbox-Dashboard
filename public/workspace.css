@@ -17,16 +17,16 @@
 }
 
 [data-workspace-theme="dark"] {
-  --workspace-ink: #edf5f2;
-  --workspace-muted: #a9c1b8;
-  --workspace-border: #314740;
-  --workspace-glass: #182720e8;
-  --workspace-raised: #23352d;
-  --workspace-subtle: #1b2c25;
-  --workspace-canvas: #0e1814;
+  --workspace-ink: #f2f2f2;
+  --workspace-muted: #b5b5b5;
+  --workspace-border: #333333;
+  --workspace-glass: #141414ed;
+  --workspace-raised: #1e1e1e;
+  --workspace-subtle: #242424;
+  --workspace-canvas: #000000;
   --workspace-accent-text: #79e2bd;
-  --workspace-glow: #1b392d;
-  --workspace-glow-secondary: #1c3036;
+  --workspace-glow: #262626;
+  --workspace-glow-secondary: #111111;
   --workspace-shadow: 0 10px 26px #0003, inset 0 1px #ffffff12;
 }
 
@@ -230,6 +230,7 @@
 [data-workspace-theme="dark"] :is(#app-shell, dialog, [id^="modal-"]) :is(.text-indigo-600, .text-indigo-700, .text-indigo-800) { color: var(--workspace-accent-text); }
 [data-workspace-theme="dark"] :is(#app-shell, dialog) :is(.bg-indigo-50, .bg-indigo-50\/70) { background-color: var(--workspace-glow); }
 [data-workspace-theme="dark"] #app-shell :is(.bg-emerald-50, .bg-emerald-100, .bg-green-50) { background-color: #1c3c30; }
+[data-workspace-theme="dark"] #app-shell #view-dashboard .shadow-sm { background: var(--workspace-glass); border-color: var(--workspace-border); }
 [data-workspace-theme="dark"] #app-shell :is(.text-emerald-700, .text-emerald-800, .text-green-700) { color: #99eac9; }
 [data-workspace-theme="dark"] #app-shell :is(.bg-purple-50, .bg-purple-100, .bg-violet-50) { background-color: #372a4e; }
 [data-workspace-theme="dark"] #app-shell :is(.text-purple-600, .text-purple-700, .text-violet-700) { color: #dfc4ff; }
