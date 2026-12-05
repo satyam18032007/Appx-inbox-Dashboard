@@ -1,11 +1,99 @@
 (() => {
   const element = name => document.getElementById("automation-" + name);
-  const ownerState = { userId: null, workflows: [], selected: null, connected: false, runs: [] };
+  const ownerState = { userId: null, workflows: [], selected: null, connected: false, runs: [], kits: [] };
   const lookup = () => ownerState.workflows.find(workflow => workflow.id === ownerState.selected);
   const request = (action, body) => apiFetch(`/api/ai?action=${action}`, body
     ? { method: "POST", body: JSON.stringify(body) } : undefined);
   let working = false;
   let loadVersion = 0;
+  let plan, dirty = false;
+  const actionNames = { reply: "Send message", brochure: "Send brochure", buttons: "Send button menu",
+    status: "Set lead status", add_tag: "Add tag", remove_tag: "Remove tag", handoff: "Hand off to team" };
+  const statuses = ["Interested", "Demo Requested", "Follow-up Due", "Not Interested"];
+  const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const emptyRule = (button = "") => ({ button, terms: [], any_message: false, first_inbound: false, requires_tag: "", days: [], actions: [] });
+  const choicesFor = draft => draft.rules.flatMap(rule => rule.actions.flatMap(action => action.buttons || []));
+  const splitList = value => value.split(",").map(item => item.trim()).filter(Boolean);
+  const option = (value, label, selected) => `<option value="${escapeHtml(value)}"${selected ? " selected" : ""}>${escapeHtml(label)}</option>`;
+
+  function markEdited() {
+    if (dirty) return;
+    dirty = true;
+    render();
+  }
+
+  function renderCanvas() {
+    const choices = choicesFor(plan);
+    element("canvas-name").value = plan.name;
+    element("add-trigger").disabled = plan.rules.length >= 5;
+    element("canvas").innerHTML = plan.rules.map((rule, i) => {
+      const mode = rule.button ? "button" : rule.any_message ? "any" : "terms";
+      const label = choices.find(choice => choice.key === rule.button)?.title || "Unlinked choice";
+      const triggerControls = rule.button ? `<p>When the customer taps <strong>${escapeHtml(label)}</strong></p>` : `
+        <label class="workflow-field">Incoming message<select data-field="mode">
+          ${option("terms", "Matches keywords or phrases", mode === "terms")}
+          ${option("any", "Any eligible message", mode === "any")}
+        </select></label>
+        ${mode === "terms" ? `<label class="workflow-field">Keywords or phrases, separated by commas
+          <input data-field="terms" value="${escapeHtml(rule.terms.join(", "))}" maxlength="1464" required placeholder="e.g. government exams, SSC, railway" /></label>
+          ${rule.actions.some(action => action.type === "brochure") ? '<button type="button" data-op="kit-terms" class="workflow-control">Use brochure keywords</button>' : ""}` : ""}
+        <label class="workflow-check"><input type="checkbox" data-field="first_inbound"${rule.first_inbound ? " checked" : ""} /> First customer message only</label>`;
+      const addable = Object.entries(actionNames).filter(([type]) => !rule.actions.some(action => action.type === type));
+      return `<section class="workflow-lane" tabindex="-1" data-rule="${i}">
+        <div class="workflow-card workflow-trigger">
+          <div class="workflow-card-heading"><strong>${rule.button ? "Menu branch" : "Trigger"}</strong>
+          <div class="workflow-controls">
+          <button class="workflow-control" type="button" data-op="rule-up"${i === 0 ? " disabled" : ""} aria-label="Move trigger up">↑</button>
+          <button class="workflow-control" type="button" data-op="rule-down"${i === plan.rules.length - 1 ? " disabled" : ""} aria-label="Move trigger down">↓</button>
+          <button class="workflow-control" type="button" data-op="remove-rule">Remove</button></div></div>
+          ${triggerControls}
+          <details${rule.days.length || rule.requires_tag ? " open" : ""}>
+            <summary>Days and contact filters</summary>
+            <label class="workflow-field">Contact must have this tag<input data-field="requires_tag" maxlength="40" value="${escapeHtml(rule.requires_tag)}" /></label>
+            <div class="workflow-controls" aria-label="Days (IST)">${days.map(day => `<label class="workflow-check"><input type="checkbox" data-field="days" value="${day}"${rule.days.includes(day) ? " checked" : ""} /> ${day}</label>`).join("")}</div>
+          </details>
+        </div>
+        ${rule.actions.map((action, j) => renderCard(action, j, rule.actions.length)).join("")}
+        ${addable.length ? `<div class="workflow-connector" aria-hidden="true">↓</div>
+          <label class="workflow-field workflow-add">Connect an action<select data-field="add-action">
+          ${option("", "Choose an action…", true)}${addable.map(([value, title]) => option(value, title)).join("")}</select></label>` : ""}
+      </section>`;
+    }).join("");
+  }
+
+  function renderCard(action, i, total) {
+    let editor = "";
+    if (["reply", "buttons"].includes(action.type)) {
+      editor = `<label class="workflow-field">WhatsApp message<textarea rows="2" data-field="text" maxlength="${action.type === "buttons" ? 1024 : 1400}" required>${escapeHtml(action.text || "")}</textarea></label>`;
+    }
+    if (action.type === "buttons") {
+      editor += (action.buttons || []).map((choice, j) => {
+        const linked = plan.rules.some(rule => rule.button === choice.key);
+        return `<div class="workflow-choice" data-choice="${j}">
+          <label class="workflow-field">Button label<input data-field="choice-title" maxlength="20" required value="${escapeHtml(choice.title)}" /></label>
+          <button type="button" data-op="connect-choice" class="workflow-control"${!linked && plan.rules.length >= 5 ? " disabled" : ""}>${linked ? "↳ Open branch" : "+ Connect branch"}</button>
+          <button type="button" data-op="remove-choice" class="workflow-control" aria-label="Remove button choice">×</button>
+        </div>`;
+      }).join("");
+      if (action.buttons.length < 3) editor += '<button type="button" data-op="add-choice" class="workflow-control">+ Add button choice</button>';
+    }
+    if (action.type === "brochure") {
+      const unavailable = action.kit_id && !ownerState.kits.some(kit => kit.id === action.kit_id);
+      editor = `<label class="workflow-field">Saved brochure<select data-field="kit_id" required>
+        ${option("", unavailable ? "Previous brochure unavailable" : "Choose a brochure…", !action.kit_id || unavailable)}
+        ${ownerState.kits.map(kit => option(kit.id, kit.name, kit.id === action.kit_id)).join("")}
+      </select></label>`;
+      if (!ownerState.kits.length) editor += "<p>Add a brochure in AI Agent to connect it here.</p>";
+    }
+    if (action.type === "status") editor = `<label class="workflow-field">Lead status<select data-field="status">${statuses.map(status => option(status, status, status === action.status)).join("")}</select></label>`;
+    if (["add_tag", "remove_tag"].includes(action.type)) editor = `<label class="workflow-field">Tag<input data-field="tag" maxlength="40" required value="${escapeHtml(action.tag || "")}" /></label>`;
+    return `<div class="workflow-connector" aria-hidden="true">↓</div><div class="workflow-card" data-action-index="${i}">
+      <div class="workflow-card-heading"><strong>${actionNames[action.type]}</strong><div class="workflow-controls">
+        <button class="workflow-control" type="button" data-op="action-up"${i === 0 ? " disabled" : ""} aria-label="Move action up">↑</button>
+        <button class="workflow-control" type="button" data-op="action-down"${i === total - 1 ? " disabled" : ""} aria-label="Move action down">↓</button>
+        <button class="workflow-control" type="button" data-op="remove-action">Remove</button>
+      </div></div>${editor}</div>`;
+  }
 
   function renderActions(actions) {
     return `<ol class="list-decimal space-y-1 pl-5">${actions.map(action => {
@@ -62,8 +150,9 @@
       return button;
     }));
     element("new").disabled = working;
-    element("generate").disabled = working;
-    element("test-form").querySelector("button").disabled = working;
+    element("canvas-fields").disabled = working;
+    element("generate").disabled = working || dirty;
+    element("test-form").querySelector("button").disabled = working || dirty;
     element("review").classList.toggle("hidden", !selected);
     element("recipes").classList.toggle("hidden", Boolean(selected));
     element("instruction-label").textContent = selected ? "What should change?" : "What should happen?";
@@ -71,8 +160,7 @@
     if (selected) {
       const isCurrent = selected.enabled && selected.revision === selected.approved_revision;
       element("title").textContent = selected.draft.name;
-      element("state").textContent = stateLabel(selected);
-      element("rules").innerHTML = renderRules(selected.draft);
+      element("state").textContent = dirty ? "Unsaved card changes" : stateLabel(selected);
       const choice = element("choice");
       const previousChoice = choice.value;
       const options = new Map(selected.draft.rules.flatMap(rule => rule.actions.flatMap(action => action.buttons || [])).map(button => [button.key, button.title]));
@@ -81,7 +169,7 @@
       element("choice-wrap").classList.toggle("hidden", !options.size);
       element("active-rules").classList.toggle("hidden", !selected.approved || selected.revision === selected.approved_revision);
       element("approved-content").innerHTML = selected.approved ? renderRules(selected.approved) : "";
-      element("approve").disabled = working || !ownerState.connected || isCurrent;
+      element("approve").disabled = working || dirty || !ownerState.connected || isCurrent;
       element("approve").textContent = isCurrent ? "Approved & active" : "Approve & activate";
       element("pause").classList.toggle("hidden", !selected.enabled);
       element("pause").disabled = working;
@@ -99,10 +187,13 @@
 
   function choose(id) {
     ownerState.selected = id;
+    plan = lookup() ? structuredClone(lookup().draft) : { name: "", rules: [emptyRule()] };
+    dirty = false;
     element("instruction").value = "";
     element("test-form").reset();
     element("test-result").textContent = "";
     element("notice").textContent = "";
+    renderCanvas();
     render();
   }
 
@@ -132,14 +223,15 @@
     const token = state.token;
     if (!id) return;
     if (ownerState.userId !== id) {
-      Object.assign(ownerState, { userId: id, workflows: [], selected: null, connected: false, runs: [] });
+      Object.assign(ownerState, { userId: id, workflows: [], selected: null, connected: false, runs: [], kits: [] });
       choose(null);
     }
     const version = ++loadVersion;
     try {
       const data = await request("workflows");
       if (version !== loadVersion || token !== state.token || ownerState.userId !== id) return;
-      Object.assign(ownerState, { workflows: data.workflows, runs: data.runs, connected: data.connected });
+      Object.assign(ownerState, { workflows: data.workflows, runs: data.runs, connected: data.connected, kits: data.kits || [] });
+      renderCanvas();
       render();
     } catch (error) {
       if (token === state.token) element("notice").textContent = error.message;
@@ -147,8 +239,126 @@
   };
 
   element("new").addEventListener("click", () => {
+    if (dirty && !confirm("Discard unsaved card changes?")) return;
     choose(null);
-    element("instruction").focus();
+    element("canvas-name").focus();
+  });
+  element("canvas-name").addEventListener("input", event => {
+    plan.name = event.target.value;
+    markEdited();
+  });
+  element("add-trigger").addEventListener("click", () => {
+    plan.rules.push(emptyRule());
+    markEdited();
+    renderCanvas();
+    element("canvas").lastElementChild.focus();
+  });
+  element("manage-kits").addEventListener("click", () => switchTab("ai", "form-add-kit"));
+
+  function newChoice() {
+    return { key: "b_" + crypto.randomUUID().slice(0, 18), title: "" };
+  }
+
+  element("canvas").addEventListener("input", event => {
+    const input = event.target;
+    const field = input.dataset.field;
+    if (!field) return;
+    const rule = plan.rules[Number(input.closest("[data-rule]").dataset.rule)];
+    const card = input.closest("[data-action-index]");
+    const action = card && rule.actions[Number(card.dataset.actionIndex)];
+    if (field === "add-action") {
+      const type = input.value;
+      if (!Object.hasOwn(actionNames, type)) return;
+      rule.actions.push(type === "buttons" ? { type, buttons: [newChoice()] }
+        : type === "status" ? { type, status: statuses[0] } : { type });
+      markEdited();
+      renderCanvas();
+      element("canvas").querySelector(`[data-rule="${plan.rules.indexOf(rule)}"] [data-action-index="${rule.actions.length - 1}"]`).querySelector("input, textarea, select, button")?.focus();
+      return;
+    }
+    if (field === "mode") {
+      rule.any_message = input.value === "any";
+      if (rule.any_message) rule.terms = [];
+      renderCanvas();
+    } else if (field === "terms") rule.terms = splitList(input.value);
+    else if (field === "days") rule.days = input.checked ? [...rule.days, input.value] : rule.days.filter(day => day !== input.value);
+    else if (field === "choice-title") action.buttons[Number(input.closest("[data-choice]").dataset.choice)].title = input.value;
+    else (action || rule)[field] = input.type === "checkbox" ? input.checked : input.value;
+    markEdited();
+  });
+
+  element("canvas").addEventListener("click", event => {
+    const button = event.target.closest("[data-op]");
+    if (!button) return;
+    const ruleIndex = Number(button.closest("[data-rule]").dataset.rule);
+    const rule = plan.rules[ruleIndex];
+    const cardIndex = Number(button.closest("[data-action-index]")?.dataset.actionIndex);
+    const action = rule.actions[cardIndex];
+    const choiceIndex = Number(button.closest("[data-choice]")?.dataset.choice);
+    const op = button.dataset.op;
+    let destination = ruleIndex;
+    if (op === "connect-choice") {
+      const key = action.buttons[choiceIndex].key;
+      destination = plan.rules.findIndex(branch => branch.button === key);
+      if (destination < 0) {
+        plan.rules.push(emptyRule(key));
+        destination = plan.rules.length - 1;
+        markEdited();
+      }
+    } else {
+      if (op === "remove-rule") plan.rules.splice(ruleIndex, 1);
+      if (op === "remove-action") rule.actions.splice(cardIndex, 1);
+      if (op === "add-choice") action.buttons.push(newChoice());
+      if (op === "remove-choice") {
+        const [removed] = action.buttons.splice(choiceIndex, 1);
+        if (!choicesFor(plan).some(choice => choice.key === removed.key)) {
+          plan.rules = plan.rules.filter(branch => branch.button !== removed.key);
+        }
+      }
+      if (op === "kit-terms") {
+        const kit = ownerState.kits.find(kit => kit.id === rule.actions.find(action => action.type === "brochure")?.kit_id);
+        if (!kit?.keywords) {
+          element("notice").textContent = "Select a brochure with saved keywords, or enter your own phrases.";
+          return;
+        }
+        rule.terms = splitList(kit.keywords).slice(0, 24);
+      }
+      if (op.endsWith("-up") || op.endsWith("-down")) {
+        const isRule = op.startsWith("rule-");
+        const list = isRule ? plan.rules : rule.actions;
+        const index = isRule ? ruleIndex : cardIndex;
+        const next = index + (op.endsWith("-up") ? -1 : 1);
+        [list[index], list[next]] = [list[next], list[index]];
+        if (isRule) destination = next;
+      }
+      if (!plan.rules.length) plan.rules.push(emptyRule());
+      markEdited();
+    }
+    renderCanvas();
+    element("canvas").querySelector(`[data-rule="${destination}"]`)?.focus();
+  });
+
+  element("canvas-form").addEventListener("submit", event => {
+    event.preventDefault();
+    if (plan.rules.some(rule => !rule.actions.length)) {
+      element("notice").textContent = "Connect at least one action to every trigger.";
+      return;
+    }
+    const choices = choicesFor(plan);
+    if (choices.some(choice => !plan.rules.some(rule => rule.button === choice.key)) ||
+        plan.rules.some(rule => rule.button && !choices.some(choice => choice.key === rule.button))) {
+      element("notice").textContent = "Connect each menu choice to a branch and remove any unlinked branches.";
+      return;
+    }
+    perform(async current => {
+      loadVersion++;
+      const selected = lookup();
+      const { workflow } = await request("workflow_save", { id: selected?.id, revision: selected?.revision, plan });
+      if (!current()) return;
+      updateWorkflow(workflow);
+      choose(workflow.id);
+      element("notice").textContent = "Draft saved. Try a sample message before activating.";
+    });
   });
   element("recipes").addEventListener("click", event => {
     const recipe = event.target.closest("[data-automation-recipe]")?.dataset.automationRecipe;
@@ -161,7 +371,7 @@
   });
   element("list").addEventListener("click", event => {
     const button = event.target.closest("[data-workflow-id]");
-    if (button && !working) choose(button.dataset.workflowId);
+    if (button && !working && (!dirty || confirm("Discard unsaved card changes?"))) choose(button.dataset.workflowId);
   });
   element("refresh").addEventListener("click", () => window.loadAutomationBuilder());
 

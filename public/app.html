@@ -119,6 +119,7 @@
             <button id="btn-menu-meta" type="button" class="workspace-link">WhatsApp setup</button>
             <button id="btn-team" type="button" class="workspace-link">Team</button>
             <button id="btn-workspace-preferences" type="button" class="workspace-link">Customize workspace</button>
+            <button id="btn-settings-sign-out" type="button" class="workspace-link">Sign out</button>
           </div>
         </details>
       </nav>
@@ -361,11 +362,26 @@
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-          <h2 class="text-base font-semibold text-slate-900 mb-3">Campaign Funnel</h2>
-          <div class="relative h-64"><canvas id="pipeline-chart"></canvas></div>
+        <div class="min-w-0 lg:col-span-7 bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <h2 class="text-base font-semibold text-slate-900">Lead stages</h2>
+          <p class="mb-3 text-xs text-slate-500">Select a stage to see its leads.</p>
+          <div class="relative h-72"><canvas id="pipeline-chart" role="img" aria-label="Lead counts by sales stage"></canvas></div>
+          <div id="pipeline-legend" class="dashboard-legend" aria-label="Filter by sales stage"></div>
         </div>
-        <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col">
+        <div class="min-w-0 lg:col-span-5 bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+          <h2 class="text-base font-semibold text-slate-900">Reply breakdown</h2>
+          <p class="mb-3 text-xs text-slate-500">Counts and share of leads in the current view.</p>
+          <div class="relative h-56"><canvas id="reply-chart" role="img" aria-label="Share of leads who replied"></canvas><span id="reply-chart-empty" class="hidden absolute inset-0 place-items-center text-sm text-slate-500">No leads in this view</span></div>
+          <div id="reply-legend" class="dashboard-legend" aria-label="Filter by reply activity"></div>
+        </div>
+        <section id="dashboard-segment" class="hidden lg:col-span-12 bg-white rounded-xl border border-slate-200 p-5 shadow-sm" aria-label="Selected leads">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="dashboard-segment-title" class="font-semibold" aria-live="polite"></h2>
+            <button id="dashboard-segment-clear" type="button" class="workflow-control">Clear selection</button>
+          </div>
+          <div id="dashboard-segment-leads" class="divide-y divide-slate-100 overflow-y-auto max-h-72"></div>
+        </section>
+        <div class="lg:col-span-12 bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col">
           <div class="flex items-center justify-between mb-3">
             <div><h2 class="text-base font-semibold text-slate-900">Follow-up &amp; Demo Queue</h2><p class="text-xs text-slate-500">Leads waiting for demo, follow-up, or unread reply</p></div>
             <button id="btn-go-sheet" class="text-xs font-medium text-indigo-600 hover:text-indigo-700">Open Excel Sheet →</button>
@@ -546,7 +562,7 @@
     <section id="view-automations" class="hidden mx-auto w-full max-w-6xl space-y-5 px-4 py-6 sm:px-6">
       <div>
         <h1 class="text-xl font-bold text-slate-900 sm:text-2xl">Automations</h1>
-        <p class="mt-1 text-sm text-slate-600">Describe what should happen when a WhatsApp message comes in. Test and approve the rules before they go live.</p>
+        <p class="mt-1 text-sm text-slate-600">Connect WhatsApp triggers to action cards. Test the draft before activating it.</p>
       </div>
       <div class="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
         <aside class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -554,7 +570,21 @@
           <div id="automation-list" class="mt-3 space-y-1 text-sm"></div>
         </aside>
         <div class="min-w-0 space-y-4">
-          <form id="automation-draft-form" class="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <form id="automation-canvas-form" class="workflow-builder rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <fieldset id="automation-canvas-fields" class="space-y-4">
+              <label class="workflow-field">Automation name<input id="automation-canvas-name" required maxlength="80" placeholder="e.g. Course brochure requests" /></label>
+              <div id="automation-canvas" class="workflow-canvas"></div>
+              <div class="flex flex-wrap gap-2">
+                <button id="automation-add-trigger" type="button" class="workflow-control">+ Add another trigger</button>
+                <button id="automation-save" type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">Save draft</button>
+                <button id="automation-manage-kits" type="button" class="workflow-control">Manage brochures</button>
+              </div>
+            </fieldset>
+          </form>
+          <p id="automation-notice" class="break-words text-sm text-slate-600" role="status"></p>
+          <details class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <summary class="cursor-pointer text-sm font-semibold">Draft or revise with AI</summary>
+          <form id="automation-draft-form" class="mt-3 space-y-3">
             <label for="automation-instruction" id="automation-instruction-label" class="block text-sm font-semibold text-slate-900">What should happen?</label>
             <textarea id="automation-instruction" rows="4" maxlength="3500" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="When someone asks for pricing, tell them cakes start at ₹850. For refund requests, flag the chat for my team."></textarea>
             <div id="automation-recipes" class="flex flex-wrap gap-2 text-xs">
@@ -563,15 +593,14 @@
             </div>
             <div class="flex flex-wrap items-center gap-3">
               <button id="automation-generate" type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">Create draft</button>
-              <p id="automation-notice" class="break-words text-sm text-slate-600" role="status"></p>
             </div>
           </form>
+          </details>
           <div id="automation-review" class="hidden space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h2 id="automation-title" class="break-words text-base font-semibold text-slate-900"></h2>
               <span id="automation-state" class="rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs text-indigo-700"></span>
             </div>
-            <div id="automation-rules" class="space-y-3"></div>
             <details id="automation-active-rules" class="hidden rounded-lg border border-slate-200 p-3 text-sm">
               <summary class="cursor-pointer font-medium">View currently approved version</summary>
               <div id="automation-approved-content" class="mt-3 space-y-2"></div>
@@ -896,7 +925,7 @@
     const state = {
       token: null, user: null, authMode: "login", leads: [], kits: [],
       messagesByLead: {}, activeTab: "chat", activeLeadId: null,
-      replyTypeFilter: "All", ticketStateFilter: "All", composerMode: "reply", chartInstance: null
+      replyTypeFilter: "All", ticketStateFilter: "All", composerMode: "reply", chartInstance: null, replyChart: null, dashboardSelection: null
     };
 
     function showToast(msg) {
@@ -1007,6 +1036,7 @@
       clearVoiceDraft();
       clearVoicePlayback();
       state.token = null; state.user = null; state.leads = []; state.activeLeadId = null;
+      state.dashboardSelection = null;
       document.documentElement.style.removeProperty("--appx-primary");
       document.getElementById("fresh-coaching-test").checked = false;
       state.messagesByLead = {};
@@ -1700,18 +1730,92 @@
       document.getElementById("kpi-conv").textContent = `${total ? ((sold / total) * 100).toFixed(1) : "0.0"}%`;
       document.getElementById("kpi-revenue").textContent = `₹${revenue.toLocaleString("en-IN")} revenue`;
 
-      const stages = ["No Response", "Interested", "Demo Requested", "Demo Booked", "Demo Done", "Follow-up Due", "Sold"];
-      const ctx = document.getElementById("pipeline-chart").getContext("2d");
-      if (state.chartInstance) state.chartInstance.destroy();
-      state.chartInstance = new Chart(ctx, {
-        type: "bar",
-        data: { labels: stages, datasets: [{ data: stages.map(st => leads.filter(l => l.status === st).length), backgroundColor: ["#94a3b8", "#a855f7", "#f59e0b", "#3b82f6", "#6366f1", "#f59e0b", "#10b981"], borderRadius: 6 }] },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } } }
-      });
-
+      const stageCounts = new Map(Object.keys(STATUS_BADGES).map(stage => [stage, 0]));
+      for (const lead of leads) {
+        const stage = stageCounts.has(lead.status) ? lead.status : "Other";
+        stageCounts.set(stage, (stageCounts.get(stage) || 0) + 1);
+      }
+      renderDashboardChart("pipeline", "chartInstance", "bar", [...stageCounts.keys()], [...stageCounts.values()],
+        ["#64748b", "#7c3aed", "#a7620d", "#2563eb", "#4f46e5", "#a04a1d", "#047857", "#be123c", "#475569"]);
+      renderDashboardChart("reply", "replyChart", "doughnut", ["Replied", "Awaiting reply"],
+        [responded, total - responded], ["#087b61", "#a6b4c7"]);
+      const emptyReply = document.getElementById("reply-chart-empty");
+      emptyReply.classList.toggle("hidden", Boolean(total));
+      emptyReply.classList.toggle("grid", !total);
+      renderDashboardSegment();
       const queue = leads.filter(l => followupDue(l) || (l.has_responded && (["Demo Requested", "Demo Booked"].includes(l.status) || l.unread_count > 0)));
-      document.getElementById("followup-queue").innerHTML = queue.length
-        ? queue.map(l => `
+      renderDashboardLeads("followup-queue", queue, "No pending follow-ups right now.");
+    }
+
+    function renderDashboardChart(id, key, type, labels, counts, colors) {
+      const total = state.leads.length;
+      const legend = document.getElementById(id + "-legend");
+      const signature = JSON.stringify([labels, counts]);
+      if (legend.dataset.signature !== signature) {
+        legend.dataset.signature = signature;
+        legend.innerHTML = labels.map((label, i) => `
+          <button type="button" data-dashboard-group="${id}" data-dashboard-value="${escapeHtml(label)}" aria-pressed="false">
+            <span class="dashboard-swatch" style="--swatch:${colors[i]}" aria-hidden="true"></span>
+            ${escapeHtml(label)} <strong>${counts[i].toLocaleString("en-IN")}</strong>
+            <span>${total ? Math.round(counts[i] / total * 100) : 0}%</span>
+          </button>`).join("");
+      }
+      if (!window.Chart) return;
+      const chart = state[key];
+      if (chart) {
+        if (JSON.stringify([chart.data.labels, chart.data.datasets[0].data]) === signature) return;
+        chart.data.labels = labels;
+        chart.data.datasets[0].data = counts;
+        chart.update("none");
+        return;
+      }
+      const isBar = type === "bar";
+      state[key] = new Chart(document.getElementById(id + "-chart"), {
+        type,
+        data: { labels, datasets: [{ data: counts, backgroundColor: colors, borderRadius: isBar ? 5 : 0, borderWidth: isBar ? 0 : 2, maxBarThickness: 23 }] },
+        options: {
+          responsive: true, animation: false, maintainAspectRatio: false, indexAxis: isBar ? "y" : "x",
+          onClick: (_, marks, clicked) => {
+            if (marks.length) selectDashboardSegment(id, clicked.data.labels[marks[0].index]);
+          },
+          onHover: (event, marks) => { event.native.target.style.cursor = marks.length ? "pointer" : "default"; },
+          plugins: { legend: { display: false }, tooltip: { callbacks: {
+            label: item => {
+              const count = Number(item.raw);
+              const sum = item.dataset.data.reduce((a, b) => a + b, 0);
+              return `${count.toLocaleString("en-IN")} leads · ${sum ? Math.round(count / sum * 100) : 0}%`;
+            },
+          } } },
+          scales: isBar ? { x: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: "Lead count" } },
+            y: { grid: { display: false }, ticks: { autoSkip: false, font: { size: 11 } } } } : undefined,
+        },
+      });
+    }
+
+    function selectDashboardSegment(group, value) {
+      const previous = state.dashboardSelection;
+      state.dashboardSelection = previous?.group === group && previous.value === value ? null : { group, value };
+      renderDashboardSegment();
+    }
+
+    function renderDashboardSegment() {
+      const selection = state.dashboardSelection;
+      document.querySelectorAll("[data-dashboard-group]").forEach(button => {
+        button.setAttribute("aria-pressed", String(selection?.group === button.dataset.dashboardGroup &&
+          selection.value === button.dataset.dashboardValue));
+      });
+      document.getElementById("dashboard-segment").classList.toggle("hidden", !selection);
+      if (!selection) return;
+      const { group, value } = selection;
+      const leads = state.leads.filter(lead => group === "reply" ? Boolean(lead.has_responded) === (value === "Replied")
+        : value === "Other" ? !Object.hasOwn(STATUS_BADGES, lead.status) : lead.status === value);
+      document.getElementById("dashboard-segment-title").textContent = `${value} · ${leads.length.toLocaleString("en-IN")} leads`;
+      renderDashboardLeads("dashboard-segment-leads", leads, "No leads in this group.");
+    }
+
+    function renderDashboardLeads(id, leads, emptyText) {
+      document.getElementById(id).innerHTML = leads.length
+        ? leads.map(l => `
           <div class="py-3 flex items-center justify-between gap-2">
             <div class="min-w-0">
               <div class="flex items-center gap-2"><span class="font-medium text-sm text-slate-900 truncate">${escapeHtml(l.name)}</span><span class="text-[11px] px-2 py-0.5 rounded-full ${STATUS_BADGES[l.status] || ""}">${escapeHtml(l.status)}</span></div>
@@ -1720,7 +1824,7 @@
             <button data-action="open-chat" data-id="${l.id}" class="px-3 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-medium shrink-0">Reply</button>
           </div>
         `).join("")
-        : `<div class="py-8 text-center text-sm text-slate-400">No pending follow-ups right now.</div>`;
+        : `<div class="py-8 text-center text-sm text-slate-500">${emptyText}</div>`;
     }
 
     function retryableFailedLeads() {
@@ -2361,7 +2465,7 @@ Regards,
         renderTemplateValues(e.target);
       });
 
-      document.getElementById("btn-sign-out").addEventListener("click", async e => {
+      const signOut = async e => {
         const button = e.currentTarget;
         button.disabled = true;
         try {
@@ -2372,7 +2476,8 @@ Regards,
         } finally {
           button.disabled = false;
         }
-      });
+      };
+      for (const id of ["btn-sign-out", "btn-settings-sign-out"]) document.getElementById(id).addEventListener("click", signOut);
       document.getElementById("btn-beta-feedback").addEventListener("click", () => openModal("modal-beta-feedback"));
       document.getElementById("form-beta-feedback").addEventListener("submit", async event => {
         event.preventDefault();
@@ -2638,7 +2743,17 @@ Regards,
         await refreshData(); await openChatThread(state.activeLeadId); showToast("Saved!");
       });
 
-      document.getElementById("followup-queue").addEventListener("click", e => { const b = e.target.closest("[data-action='open-chat']"); if (b) { switchTab("chat"); selectChatThread(Number(b.dataset.id)); } });
+      document.getElementById("view-dashboard").addEventListener("click", e => {
+        const segment = e.target.closest("[data-dashboard-group]");
+        if (segment) selectDashboardSegment(segment.dataset.dashboardGroup, segment.dataset.dashboardValue);
+        const chat = e.target.closest("[data-action='open-chat']");
+        if (chat) { switchTab("chat"); selectChatThread(Number(chat.dataset.id)); }
+      });
+      document.getElementById("dashboard-segment-clear").addEventListener("click", () => {
+        state.dashboardSelection = null;
+        renderDashboardSegment();
+        document.querySelector("#pipeline-legend button")?.focus({ preventScroll: true });
+      });
       document.getElementById("sheet-search").addEventListener("input", renderSheet);
       document.getElementById("sheet-failed-only").addEventListener("change", renderSheet);
       document.getElementById("sheet-download-failed").addEventListener("click", async () => {
