@@ -21,6 +21,18 @@ module.exports = async (req, res) => {
     if (!user) return;
     const sb = getSupabase();
 
+    if (req.method === "GET" && req.query.action === "campaign_analytics") {
+      const { campaign = null, day = null } = req.query;
+      const parsed = typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(day) : null;
+      if ((campaign !== null && (typeof campaign !== "string" || !campaign.trim() || campaign.length > 100)) ||
+          (day !== null && (!parsed || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== day))) {
+        return res.status(400).json({ error: "Choose a valid campaign and date." });
+      }
+      const { data, error } = await sb.rpc("appx_campaign_analytics", { p_user: user.id, p_campaign: campaign, p_day: day });
+      if (error) throw error;
+      return res.json(campaign === null ? { campaigns: data } : { report: data });
+    }
+
     if (req.method === "GET" && req.query.action !== "scheduled") {
       res.setHeader("Cache-Control", "private, no-store");
       if (req.query.sent_date !== undefined) {
@@ -37,10 +49,7 @@ module.exports = async (req, res) => {
       if (error) throw error;
       let campaignSent;
       if (req.query.summary === "1") {
-        const { count, error: countError } = await sb.from("messages")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", user.id).eq("direction", "outgoing")
-          .like("body", "[Template: %").neq("wa_message_id", "");
+        const { data: count, error: countError } = await sb.rpc("appx_regular_attempts", { p_user: user.id });
         if (countError) throw countError;
         campaignSent = count;
       }
@@ -154,7 +163,7 @@ module.exports = async (req, res) => {
 async function runBulkCampaign(sb, user, payload, res) {
   const {
     rows = [],
-    campaign_name = "appx (Marketing)",
+    campaign_name: campaignLabel = "appx (Marketing)",
     send_template = false,
     coaching_follow_up = false,
     automatic_follow_up_templates = [],
@@ -166,6 +175,9 @@ async function runBulkCampaign(sb, user, payload, res) {
     template_var_mode = "none", // 'none' | 'name' | 'name_business'
     scheduled_at = "",
   } = payload;
+  const campaign_name = String(campaignLabel || "").trim() || "appx (Marketing)";
+  if (campaign_name.length > 100) return res.status(400).json({ error: "Use a campaign label up to 100 characters." });
+  const namedCampaign = ["appx (marketing)", "meta whatsapp campaign"].includes(campaign_name.toLowerCase()) ? null : campaign_name;
   if (!Array.isArray(rows) || rows.length === 0) {
     return res.status(400).json({ error: "No contacts provided in CSV." });
   }
@@ -312,8 +324,9 @@ async function runBulkCampaign(sb, user, payload, res) {
           : template_var_mode === "name_business"
           ? [name, business]
           : []);
+      let storedBody;
       try {
-        const storedBody = fixedTemplateBody ?? formatSentTemplate(approvedTemplate, params);
+        storedBody = fixedTemplateBody ?? formatSentTemplate(approvedTemplate, params);
         const waId = await sendMetaWhatsApp({
           user,
           toPhone: phone,
@@ -324,6 +337,7 @@ async function runBulkCampaign(sb, user, payload, res) {
           templateHeader,
           templateButtons,
         });
+        if (!waId) throw new Error("WhatsApp did not confirm the template submission.");
         const { error: recordError } = await sb.from("messages").insert({
           user_id: user.id,
           lead_id: leadId,
@@ -331,6 +345,7 @@ async function runBulkCampaign(sb, user, payload, res) {
           body: coaching_follow_up === true ? storedBody + CAMPAIGN_FOLLOW_UP_MARKER : storedBody,
           wa_message_id: waId,
           delivery_status: "Sent",
+          campaign_name: namedCampaign,
         });
         sent++;
         if (recordError) {
@@ -354,6 +369,7 @@ async function runBulkCampaign(sb, user, payload, res) {
               const { error } = await sb.from("messages").insert({
                 user_id: user.id, lead_id: leadId, direction: "outgoing",
                 body: followUp.body, wa_message_id: id, delivery_status: "Sent",
+                campaign_name: namedCampaign, campaign_followup: Boolean(namedCampaign),
               });
               if (error) throw error;
             }
@@ -368,6 +384,14 @@ async function runBulkCampaign(sb, user, payload, res) {
       } catch (e) {
         failed++;
         lastError = e.message;
+        if (namedCampaign && storedBody) {
+          const { error } = await sb.from("messages").insert({
+            user_id: user.id, lead_id: leadId, direction: "outgoing", body: storedBody,
+            campaign_name: namedCampaign, delivery_status: e.metaCode || e.code === "BETA_MESSAGE_LIMIT" ? "Failed" : "Unknown",
+            delivery_error: { code: e.metaCode || null, detail: String(e.message || "Submission could not be confirmed.").slice(0, 400) },
+          });
+          if (error) console.error("Campaign attempt could not be recorded:", error.code);
+        }
         await sb.from("leads").update({ ticket_state: "Failed" }).eq("id", leadId).eq("user_id", user.id);
       }
     }

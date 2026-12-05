@@ -301,6 +301,8 @@ module.exports = async (req, res) => {
               direction: "incoming",
               body: text,
               wa_message_id: waId,
+              ...(typeof msg.context?.id === "string" ? { reply_to_wa_message_id: msg.context.id.slice(0, 256) } : {}),
+              campaign_human_reply: !automated && ["text", "button", "interactive", "audio", "image", "video", "document"].includes(mtype),
               ...(audioId ? { audio_media_id: String(audioId) } : {}),
               ...(attachment ? { attachment } : {}),
               delivery_status: "received",

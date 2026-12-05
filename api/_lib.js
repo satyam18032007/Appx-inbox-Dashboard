@@ -792,9 +792,10 @@ async function getCampaignDateLeads(sb, userId, date) {
   let campaignSent = 0;
   const latestStatus = new Map();
   const deliveredIds = new Set();
+  const regularAttempts = new Map();
   const pageSize = 500;
   for (let offset = 0;; offset += pageSize) {
-    const { data, error } = await sb.from("messages").select("lead_id,delivery_status")
+    const { data, error } = await sb.from("messages").select("lead_id,delivery_status,campaign_name")
       .eq("user_id", userId).eq("direction", "outgoing").like("body", "[Template: %")
       .neq("wa_message_id", "")
       .gte("created_at", new Date(start).toISOString()).lt("created_at", new Date(start + 86400000).toISOString())
@@ -802,6 +803,7 @@ async function getCampaignDateLeads(sb, userId, date) {
     if (error) throw error;
     for (const row of data) {
       ids.add(row.lead_id);
+      if (!row.campaign_name) regularAttempts.set(row.lead_id, (regularAttempts.get(row.lead_id) || 0) + 1);
       latestStatus.set(row.lead_id, String(row.delivery_status || "").toLowerCase());
       if (["delivered", "read"].includes(latestStatus.get(row.lead_id))) deliveredIds.add(row.lead_id);
     }
@@ -819,7 +821,11 @@ async function getCampaignDateLeads(sb, userId, date) {
     || String(b.updated_at || "").localeCompare(String(a.updated_at || "")));
   const campaignDelivery = { delivered: 0, failed: 0, pending: 0 };
   const failedIds = [];
+  let regularCampaignSent = 0;
   for (const lead of leads) {
+    const count = regularAttempts.get(lead.id) || 0;
+    lead.campaign_regular_on_date = count > 0;
+    if (["", "appx (marketing)", "meta whatsapp campaign"].includes(String(lead.campaign_name || "").trim().toLowerCase())) regularCampaignSent += count;
     const status = latestStatus.get(lead.id);
     lead.campaign_delivery = status === "read" || status === "delivered" ? "delivered" : status === "failed" ? "failed" : "pending";
     if (status === "failed" && !deliveredIds.has(lead.id)) failedIds.push(lead.id);
@@ -838,7 +844,7 @@ async function getCampaignDateLeads(sb, userId, date) {
   }
   const retryableIds = new Set(failedIds.filter(id => !retriedIds.has(id)));
   for (const lead of leads) lead.campaign_retryable = retryableIds.has(lead.id);
-  return { leads, campaignSent, campaignDelivery };
+  return { leads, campaignSent, campaignDelivery, regularCampaignSent };
 }
 
 module.exports = {

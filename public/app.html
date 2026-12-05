@@ -112,13 +112,14 @@
           </div>
         </details>
         <button type="button" data-owner-menu data-tab="automations" class="nav-tab workspace-link"><span aria-hidden="true">⟲</span>Automations</button>
-        <details class="workspace-group" data-owner-menu>
-          <summary class="workspace-link"><span aria-hidden="true">▧</span>Campaigns</summary>
+        <details id="campaign-nav" class="workspace-group">
+          <summary class="workspace-link"><span aria-hidden="true">▧</span>Campaigns<span id="campaign-nav-count" class="campaign-nav-count" aria-label="Named campaigns"></span></summary>
           <div class="workspace-submenu">
-            <button id="btn-tpl-studio" type="button" class="workspace-link">Templates</button>
-            <button id="btn-bulk-open" type="button" class="workspace-link">Bulk CSV</button>
-            <button id="btn-single-open" type="button" class="workspace-link">Send to one number</button>
-            <button id="btn-scheduled-open" type="button" class="workspace-link">Scheduled campaigns</button>
+            <button id="btn-tpl-studio" data-owner-menu type="button" class="workspace-link">Templates</button>
+            <button id="btn-bulk-open" data-owner-menu type="button" class="workspace-link">Bulk CSV</button>
+            <button id="btn-single-open" data-owner-menu type="button" class="workspace-link">Send to one number</button>
+            <button id="btn-scheduled-open" data-owner-menu type="button" class="workspace-link">Scheduled campaigns</button>
+            <div id="campaign-nav-list" class="campaign-nav-list" aria-label="Campaign reports"></div>
           </div>
         </details>
         <details class="workspace-group">
@@ -354,7 +355,7 @@
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Sales dashboard</h1>
-          <p class="text-sm text-slate-500">Live overview of bulk campaigns, AI-qualified demos, follow-ups, and closed sales.</p>
+          <p class="text-sm text-slate-500">Regular outreach, demos, follow-ups, and closed sales.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button id="btn-dash-bulk" class="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-sm font-medium">↑ Import Bulk CSV</button>
@@ -364,7 +365,7 @@
       </div>
 
       <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm"><div class="text-xs font-medium text-slate-500 uppercase">Total Leads</div><div id="kpi-total" class="text-2xl font-bold text-slate-900 mt-1">0</div><div id="kpi-sent" class="text-xs text-slate-500 mt-1"></div><div id="kpi-delivery" class="text-xs text-slate-600 mt-1" aria-live="polite"></div></div>
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm"><div class="text-xs font-medium text-slate-500 uppercase">Total Leads</div><div id="kpi-total" class="text-2xl font-bold text-slate-900 mt-1">0</div><div id="kpi-sent" class="text-xs text-slate-500 mt-1"></div></div>
         <div class="bg-white rounded-xl border border-purple-200 p-4 shadow-sm"><div class="text-xs font-medium text-purple-600 uppercase">Responded</div><div id="kpi-responded" class="text-2xl font-bold text-purple-700 mt-1">0</div><div id="kpi-response-rate" class="text-xs text-slate-500 mt-1">0% reply rate</div></div>
         <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm"><div class="text-xs font-medium text-slate-500 uppercase">No Response</div><div id="kpi-no-response" class="text-2xl font-bold text-slate-700 mt-1">0</div><div class="text-xs text-slate-500 mt-1">Not replied yet</div></div>
         <div class="bg-white rounded-xl border border-blue-200 p-4 shadow-sm"><div class="text-xs font-medium text-blue-600 uppercase">Demos</div><div class="flex items-baseline gap-2 mt-1"><span id="kpi-demo-booked" class="text-2xl font-bold text-blue-700">0</span><span class="text-xs text-slate-400">/</span><span id="kpi-demo-done" class="text-lg font-semibold text-indigo-700">0</span></div><div class="text-xs text-slate-500 mt-1">Booked / Done</div></div>
@@ -400,6 +401,15 @@
           <div id="followup-queue" class="divide-y divide-slate-100 overflow-y-auto max-h-64 pr-1"></div>
         </div>
       </div>
+    </section>
+
+    <section id="view-campaign" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+      <button id="btn-campaign-back" type="button" class="workflow-control">← Regular dashboard</button>
+      <header>
+        <h1 id="campaign-report-title" class="text-2xl font-bold text-slate-900 break-words"></h1>
+        <p id="campaign-report-status" class="mt-1 text-sm text-slate-600" role="status"></p>
+      </header>
+      <div id="campaign-report-content" class="space-y-5"></div>
     </section>
 
     <!-- VIEW 3: EXCEL SHEET -->
@@ -765,7 +775,7 @@
       <div class="flex items-center justify-between"><h3 id="bulk-dialog-title" class="font-semibold text-slate-900">Import Bulk Campaign CSV</h3><button data-close-modal="modal-bulk-import" aria-label="Close campaigns" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button></div>
       <p id="bulk-dialog-intro" class="text-xs text-slate-500">Upload CSV with columns <code>name, phone, business_name</code>.</p>
       <form id="form-bulk-import" class="space-y-3 text-xs">
-        <div><label class="block font-medium text-slate-700 mb-1">Campaign Label</label><input name="campaign_name" value="appx (Marketing)" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /></div>
+        <div><label for="bulk-campaign-label" class="block font-medium text-slate-700 mb-1">Campaign Label</label><input id="bulk-campaign-label" name="campaign_name" value="appx (Marketing)" maxlength="100" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /><p class="mt-1 text-slate-500">Use a label such as Diwali Bonus for a separate report. The default label is regular outreach.</p></div>
         <label class="block space-y-1">
           <span class="font-medium text-slate-700">Recipients</span>
           <select name="recipient_mode" class="block w-full rounded-lg border border-slate-300 bg-white p-2">
@@ -974,8 +984,15 @@
     const authQuery = new URLSearchParams(location.search);
     const signupRequested = authQuery.get("signup") === "1" && !inviteCode;
     const workspaceId = signupRequested ? null : authQuery.get("workspace");
+    let selectedCampaign = authQuery.get("campaign")?.slice(0, 100) || "";
+    let campaignCatalog = [];
+    let catalogToken = null;
+    let catalogReadAt = 0;
+    let campaignReadAt = 0;
+    let campaignRequest = 0;
 
     function initialWorkspaceTab() {
+      if (selectedCampaign) return "campaign";
       return authQuery.get("view") === "inbox" ? "chat" : state.user.workspace_preferences?.home || "dashboard";
     }
 
@@ -1098,6 +1115,8 @@
       clearVoicePlayback();
       state.token = null; state.user = null; state.leads = []; state.activeLeadId = null;
       state.dashboardSelection = null;
+      campaignCatalog = [];
+      renderCampaignCatalog();
       document.documentElement.style.removeProperty("--appx-primary");
       document.getElementById("fresh-coaching-test").checked = false;
       state.messagesByLead = {};
@@ -1533,13 +1552,11 @@
       const leadRevision = leadStateRevision;
       const sentDate = document.getElementById("campaign-send-date").value;
       const dateQuery = sentDate ? "&sent_date=" + encodeURIComponent(sentDate) : "";
-      const [{ user }, { leads, campaignSent, campaignDelivery }] = await Promise.all([apiFetch("/api/auth"), apiFetch("/api/leads?summary=1" + dateQuery)]);
+      const [{ user }, { leads, campaignSent, campaignDelivery, regularCampaignSent }] = await Promise.all([apiFetch("/api/auth"), apiFetch("/api/leads?summary=1" + dateQuery)]);
       if (sentDate !== document.getElementById("campaign-send-date").value) return;
       if (token !== state.token || revision !== aiSettingsRevision || leadRevision !== leadStateRevision) return;
-      document.getElementById("kpi-sent").textContent = campaignSent == null ? "" : `${campaignSent} WhatsApp template attempts recorded`;
-      document.getElementById("kpi-delivery").textContent = campaignDelivery
-        ? `Latest per lead: ${campaignDelivery.delivered} delivered/read · ${campaignDelivery.pending} pending · ${campaignDelivery.failed} failed`
-        : "";
+      const regularSent = sentDate ? regularCampaignSent : campaignSent;
+      document.getElementById("kpi-sent").textContent = regularSent == null ? "" : `${regularSent} regular WhatsApp template attempts recorded`;
       const previousUser = state.user;
       state.user = user; state.leads = leads || [];
       renderMessageUsage(user);
@@ -1558,6 +1575,8 @@
       renderChatList();
       if (state.activeTab === "dashboard") renderDashboard();
       if (state.activeTab === "sheet") renderSheet();
+      loadCampaignCatalog();
+      if (state.activeTab === "campaign") loadCampaignReport();
     }
 
     async function loadAiAndKits() {
@@ -1771,8 +1790,14 @@
       renderChatList();
     }
 
+    function regularDashboardLeads() {
+      const date = document.getElementById("campaign-send-date").value;
+      return state.leads.filter(lead => ["", "appx (marketing)", "meta whatsapp campaign"].includes(String(lead.campaign_name || "").trim().toLowerCase()) &&
+        (!date || lead.campaign_regular_on_date));
+    }
+
     function renderDashboard() {
-      const leads = state.leads;
+      const leads = regularDashboardLeads();
       const total = leads.length;
       const responded = leads.filter(l => l.has_responded).length;
       const sold = leads.filter(l => l.status === "Sold").length;
@@ -1810,7 +1835,7 @@
     }
 
     function renderDashboardChart(id, key, type, labels, counts, colors) {
-      const total = state.leads.length;
+      const total = counts.reduce((sum, value) => sum + value, 0);
       const legend = document.getElementById(id + "-legend");
       const signature = JSON.stringify([labels, counts]);
       if (legend.dataset.signature !== signature) {
@@ -1871,7 +1896,7 @@
       document.getElementById("dashboard-segment").classList.toggle("hidden", !selection);
       if (!selection) return;
       const { group, value } = selection;
-      const leads = state.leads.filter(lead => group === "reply" ? Boolean(lead.has_responded) === (value === "Replied")
+      const leads = regularDashboardLeads().filter(lead => group === "reply" ? Boolean(lead.has_responded) === (value === "Replied")
         : value === "Other" ? !Object.hasOwn(STATUS_BADGES, lead.status) : lead.status === value);
       document.getElementById("dashboard-segment-title").textContent = `${value} · ${leads.length.toLocaleString("en-IN")} leads`;
       renderDashboardLeads("dashboard-segment-leads", leads, "No leads in this group.");
@@ -1889,6 +1914,111 @@
           </div>
         `).join("")
         : `<div class="py-8 text-center text-sm text-slate-500">${emptyText}</div>`;
+    }
+
+    function campaignDisplayName() {
+      return campaignCatalog.find(campaign => campaign.key === selectedCampaign)?.name || selectedCampaign;
+    }
+
+    function renderCampaignCatalog() {
+      const list = document.getElementById("campaign-nav-list");
+      const signature = JSON.stringify([campaignCatalog, selectedCampaign]);
+      if (list.dataset.signature === signature) return;
+      list.dataset.signature = signature;
+      document.getElementById("campaign-nav-count").textContent = campaignCatalog.length || "";
+      list.innerHTML = campaignCatalog.length ? campaignCatalog.map(campaign => `
+        <button type="button" class="workspace-link campaign-report-link" data-campaign-key="${escapeHtml(campaign.key)}"
+          ${campaign.key === selectedCampaign ? 'aria-current="page"' : ""}>
+          <span class="truncate">${escapeHtml(campaign.name)}</span>
+          <small>${campaign.attempts ? Number(campaign.attempts).toLocaleString("en-IN") : "Legacy"}</small>
+        </button>`).join("") : '<p class="campaign-nav-empty">Named campaigns appear here after the first recorded send.</p>';
+    }
+
+    async function loadCampaignCatalog(force = false) {
+      const token = state.token;
+      if (token !== catalogToken) {
+        catalogToken = token;
+        catalogReadAt = 0;
+        campaignCatalog = [];
+        renderCampaignCatalog();
+      }
+      if (!token || (!force && Date.now() - catalogReadAt < 30000)) return;
+      const requestedAt = catalogReadAt = Date.now();
+      try {
+        const { campaigns } = await apiFetch("/api/leads?action=campaign_analytics");
+        if (token !== state.token || requestedAt !== catalogReadAt) return;
+        campaignCatalog = campaigns || [];
+        renderCampaignCatalog();
+        if (state.activeTab === "campaign") document.getElementById("campaign-report-title").textContent = campaignDisplayName();
+      } catch {
+        if (token === state.token && requestedAt === catalogReadAt) {
+          catalogReadAt = 0;
+          document.getElementById("campaign-nav-list").textContent = "Could not load campaigns. Reopen this menu to retry.";
+          delete document.getElementById("campaign-nav-list").dataset.signature;
+        }
+      }
+    }
+
+    async function loadCampaignReport(force = false) {
+      if (!selectedCampaign || (!force && Date.now() - campaignReadAt < 15000)) return;
+      const key = selectedCampaign;
+      const token = state.token;
+      const date = document.getElementById("campaign-send-date").value;
+      const version = ++campaignRequest;
+      const current = () => version === campaignRequest && token === state.token &&
+        key === selectedCampaign && state.activeTab === "campaign" && date === document.getElementById("campaign-send-date").value;
+      campaignReadAt = Date.now();
+      const query = new URLSearchParams({ action: "campaign_analytics", campaign: key });
+      if (date) query.set("day", date);
+      const status = document.getElementById("campaign-report-status");
+      try {
+        const { report } = await apiFetch(`/api/leads?${query}`);
+        if (!current()) return;
+        renderCampaignReport(report, date);
+      } catch (error) {
+        if (current()) status.textContent = `Could not load campaign results. ${error.message}`;
+      }
+    }
+
+    function renderCampaignReport(report, date) {
+      const content = document.getElementById("campaign-report-content");
+      const title = document.getElementById("campaign-report-title");
+      const status = document.getElementById("campaign-report-status");
+      title.textContent = campaignDisplayName();
+      const fmt = value => Number(value || 0).toLocaleString("en-IN");
+      const legacy = report.legacy_leads
+        ? `${fmt(report.legacy_leads)} older contacts have this label. Their send and reply results are unavailable by campaign.` : "";
+      status.textContent = date ? `Sends on ${date} (IST)` : "All campaign send dates";
+      if (!report.attempts) {
+        content.innerHTML = `<div class="campaign-report-panel"><h2 class="font-semibold text-slate-900">No tracked sends in this view</h2>
+          <p class="mt-1 text-sm text-slate-600">${escapeHtml(legacy || (date ? "Choose All dates to check the full campaign history." : "Results appear after messages are recorded with this campaign label."))}</p></div>`;
+        return;
+      }
+      const metrics = [["Recipients", report.recipients], ["Attempts", report.attempts], ["Accepted by WhatsApp", report.accepted],
+        ["Delivered or read", report.delivered], ["Read", report.read], ["Customer replies", report.replied]];
+      const coverage = value => `${report.recipients ? Math.round(value / report.recipients * 100) : 0}% of recipients`;
+      const delivery = [["Delivered or read", report.delivered], ["Pending", report.pending], ["Failed", report.failed], ["Unconfirmed", report.unconfirmed]];
+      content.innerHTML = `
+        <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">${metrics.map(([label, value]) => `
+          <div class="campaign-report-panel"><div class="text-xs text-slate-600">${label}</div><strong class="block text-2xl text-slate-900">${fmt(value)}</strong>
+          ${["Delivered or read", "Read", "Customer replies"].includes(label) ? `<span class="text-xs text-slate-600">${coverage(value)}</span>` : ""}</div>`).join("")}</div>
+        ${legacy ? `<p class="text-sm text-slate-600">${escapeHtml(legacy)}</p>` : ""}
+        <div class="grid lg:grid-cols-2 gap-4">
+          <div class="campaign-report-panel space-y-3">
+            <h2 class="font-semibold text-slate-900">Delivery results</h2>
+            <p class="text-xs text-slate-600">Latest primary attempt per recipient. ${fmt(report.followups)} follow-ups accepted separately.</p>
+            ${delivery.map(([label, count]) => `<div><div class="flex justify-between text-sm text-slate-700"><span>${label}</span><strong>${fmt(count)}</strong></div>
+              <progress class="campaign-result-bar" aria-label="${label}" max="${Number(report.recipients)}" value="${Number(count)}"></progress></div>`).join("")}
+          </div>
+          <div class="campaign-report-panel space-y-2">
+            <h2 class="font-semibold text-slate-900">Recent customer replies</h2>
+            <p class="text-xs text-slate-600">One latest reply per contact, linked to a campaign message or matched to the latest template within 7 days.</p>
+            <div class="divide-y divide-slate-100 max-h-72 overflow-y-auto">${report.recent_replies.map(reply => `
+              <div class="py-2 break-words text-sm"><strong class="text-slate-900">${escapeHtml(reply.name)}</strong>
+                <span class="ml-2 text-xs text-slate-600">${escapeHtml(fmtTime(reply.created_at))}</span>
+                <p class="text-slate-600">${escapeHtml(reply.preview)}</p></div>`).join("") || '<p class="py-2 text-sm text-slate-600">No attributed replies yet.</p>'}</div>
+          </div>
+        </div>`;
     }
 
     function retryableFailedLeads() {
@@ -1931,9 +2061,14 @@
       const url = new URL(location.href);
       if (tab === "chat") url.searchParams.set("view", "inbox");
       else url.searchParams.delete("view");
+      if (tab === "campaign") url.searchParams.set("campaign", selectedCampaign);
+      else {
+        url.searchParams.delete("campaign");
+        selectedCampaign = "";
+      }
       if (url.href !== location.href) history.replaceState(history.state, "", url);
       state.activeTab = tab;
-      ["chat", "dashboard", "sheet", "ai", "automations"].forEach(t => document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab));
+      ["chat", "dashboard", "sheet", "ai", "automations", "campaign"].forEach(t => document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab));
       document.querySelectorAll(".nav-tab").forEach(btn => {
         const selected = btn.dataset.tab === tab && (btn.dataset.destination || "") === destination;
         if (selected) {
@@ -1942,13 +2077,21 @@
           if (group) group.open = true;
         } else btn.removeAttribute("aria-current");
       });
-      document.getElementById("workspace-page").textContent = { chat: "Inbox", dashboard: "Dashboard", sheet: "Excel Sheet", ai: "AI Agent", automations: "Automations" }[tab];
+      document.getElementById("workspace-page").textContent = { chat: "Inbox", dashboard: "Dashboard", sheet: "Excel Sheet", ai: "AI Agent", automations: "Automations", campaign: "Campaign report" }[tab];
       document.getElementById("workspace-content").scrollTop = 0;
       if (tab === "dashboard") renderDashboard();
       if (tab === "sheet") renderSheet();
       if (tab === "chat") renderChatList();
       if (tab === "ai") loadAiAndKits().catch(error => showToast(error.message));
       if (tab === "automations") window.loadAutomationBuilder();
+      if (tab === "campaign") {
+        document.getElementById("campaign-nav").open = true;
+        document.getElementById("campaign-report-title").textContent = campaignDisplayName();
+        document.getElementById("campaign-report-status").textContent = "Loading campaign results…";
+        document.getElementById("campaign-report-content").replaceChildren();
+        loadCampaignReport(true);
+      }
+      renderCampaignCatalog();
       if (destination) {
         const target = document.getElementById(destination);
         target.focus({ preventScroll: true });
@@ -2607,6 +2750,16 @@ Regards,
       document.getElementById("workspace-sidebar").addEventListener("click", e => {
         if (e.target.closest("button.workspace-link")) setWorkspaceMenu(false);
       }, true);
+      document.getElementById("campaign-nav").addEventListener("toggle", event => {
+        if (event.currentTarget.open && state.token) loadCampaignCatalog();
+      });
+      document.getElementById("campaign-nav-list").addEventListener("click", event => {
+        const button = event.target.closest("[data-campaign-key]");
+        if (!button) return;
+        selectedCampaign = button.dataset.campaignKey;
+        switchTab("campaign");
+      });
+      document.getElementById("btn-campaign-back").addEventListener("click", () => switchTab("dashboard"));
       const shell = document.getElementById("app-shell");
       try { shell.dataset.sidebarCollapsed = String(localStorage.getItem(sidebarPreferenceKey) === "true"); } catch {}
       setWorkspaceMenu(false);
@@ -2670,7 +2823,14 @@ Regards,
       document.querySelectorAll("[data-close-modal]").forEach(b => b.addEventListener("click", () => closeModal(b.dataset.closeModal)));
 
       const campaignDate = document.getElementById("campaign-send-date");
-      const refreshCampaignDate = () => refreshData().catch(error => showToast(error.message));
+      const refreshCampaignDate = () => {
+        if (state.activeTab === "campaign") {
+          document.getElementById("campaign-report-content").replaceChildren();
+          document.getElementById("campaign-report-status").textContent = "Loading campaign results…";
+          loadCampaignReport(true);
+        }
+        refreshData().catch(error => showToast(error.message));
+      };
       campaignDate.addEventListener("change", refreshCampaignDate);
       document.getElementById("clear-campaign-send-date").addEventListener("click", () => {
         campaignDate.value = "";
@@ -3045,6 +3205,7 @@ Regards,
             updateBulkRecipientMode();
             renderTemplateValues(document.getElementById("bulk-template-select"));
             document.getElementById("bulk-tpl-fields").classList.add("hidden");
+            loadCampaignCatalog(true);
             await refreshData();
             return;
           }

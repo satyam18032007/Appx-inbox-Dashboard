@@ -88,6 +88,14 @@
 .workspace-group > summary:has(#nav-ai-dot)::after { margin-left: 2px; }
 .workspace-submenu { margin: 2px 0 5px 17px; padding-left: 8px; border-left: 1px solid var(--workspace-border); }
 .workspace-submenu .workspace-link { min-height: 35px; font-size: 12px; }
+.campaign-nav-count { margin-left: auto; color: var(--workspace-muted); font-size: 11px; }
+.campaign-nav-list { max-height: 225px; overflow-y: auto; }
+.campaign-nav-list .campaign-report-link { justify-content: space-between; gap: 6px; }
+.campaign-nav-list .campaign-report-link > span:first-child { color: inherit; text-align: left; font-size: inherit; min-width: 0; }
+.campaign-report-link small { flex: none; color: var(--workspace-muted); }
+.workspace-menu .campaign-nav-empty { margin: 3px 0; padding: 6px 8px; }
+.campaign-report-panel { min-width: 0; padding: 16px; border: 1px solid var(--workspace-border); border-radius: 16px; background: var(--workspace-glass); box-shadow: var(--workspace-shadow); }
+.campaign-result-bar { display: block; width: 100%; height: 8px; margin-top: 4px; accent-color: var(--appx-primary); }
 .workspace-destination { scroll-margin-top: 12px; }
 .menu-badge { margin-left: auto; padding: 1px 6px; border-radius: 12px; background: #fda4af; color: #4c122a; font-size: 10px; font-weight: 700; }
 .workspace-account { padding: 12px; border-top: 1px solid var(--workspace-border); }
