@@ -274,7 +274,7 @@
               <span id="voice-status" role="status"></span>
             </div>
             <div id="pdf-composer" class="hidden flex flex-wrap items-center gap-2 text-xs">
-              <label for="chat-pdf" class="font-medium text-slate-700">Attach PDF (up to 20 MB)</label>
+              <label for="chat-pdf" class="font-medium text-slate-700">Attach PDF</label>
               <input id="chat-pdf" type="file" accept=".pdf,application/pdf" class="max-w-full text-xs" />
               <button type="button" id="chat-pdf-send" disabled class="rounded-lg border border-indigo-200 px-3 py-2 text-indigo-700 disabled:opacity-50">Send PDF</button>
               <button type="button" id="chat-pdf-send-link" disabled title="Send a download link valid for 48 hours" class="rounded-lg border border-indigo-200 px-3 py-2 text-indigo-700 disabled:opacity-50">Send as link</button>
@@ -1456,15 +1456,15 @@
         if (picker.id === "template-select-dropdown") media.setAttribute("form", "chat-send-form");
         label.append(media);
         panel.append(label);
-        const pdfUpload = headerType === "document" && picker.id === "template-select-dropdown";
+        const pdfUpload = headerType === "document";
         if (headerType === "image" || pdfUpload) {
           label.textContent = pdfUpload ? "Document header · public HTTPS link (optional)" : "Image header · public HTTPS link (optional)";
           label.append(media);
           const uploadLabel = document.createElement("label");
           uploadLabel.className = "col-span-2 block";
           uploadLabel.textContent = pdfUpload
-            ? "Or choose a PDF from this device (up to 20 MB)"
-            : "Or choose a JPG or PNG from this device (up to 3 MB)";
+            ? `Or choose a PDF from this device (up to ${mediaLimit("pdf")} MB)`
+            : `Or choose a JPG or PNG from this device (up to ${mediaLimit("image")} MB)`;
           const upload = document.createElement("input");
           upload.type = "file";
           upload.accept = pdfUpload ? ".pdf,application/pdf" : "image/jpeg,image/png,.jpg,.jpeg,.png";
@@ -1504,8 +1504,8 @@
       const media = panel.querySelector("[data-template-media]");
       const file = panel.querySelector("[data-template-file]")?.files[0];
       const pdf = option.dataset.headerFormat === "DOCUMENT";
-      if (file && (pdf ? !isChatPdf(file) : (!file.size || file.size > 3 * 1024 * 1024))) {
-        throw new Error(pdf ? "Choose a valid PDF up to 20 MB." : "Choose a JPG or PNG up to 3 MB.");
+      if (file && (pdf ? !isChatPdf(file) : (!file.size || file.size > mediaLimit("image") * 1024 * 1024))) {
+        throw new Error(pdf ? `Choose a valid PDF up to ${mediaLimit("pdf")} MB.` : `Choose a JPG or PNG up to ${mediaLimit("image")} MB.`);
       }
       if (media && !file && !/^https:\/\//i.test(media.value.trim())) {
         media.focus();
@@ -1520,9 +1520,7 @@
       return {
         template_params: fields.map(field => field.value.trim()),
         template_media_url: file ? "" : media?.value.trim() || "",
-        ...(file ? (pdf
-          ? { pdfFile: file }
-          : { template_image_base64: await readFileBase64(file) }) : {}),
+        ...(file ? await saveOutboundMedia(file, pdf ? "pdf" : file.type === "image/png" || /\.png$/i.test(file.name) ? "png" : "jpg") : {}),
       };
     }
 
@@ -2375,7 +2373,6 @@
       const draft = voiceDraft;
       voiceDraft = null;
       if (draft) {
-        clearTimeout(draft.timer);
         if (draft.url) URL.revokeObjectURL(draft.url);
         if (draft.recorder) void Promise.resolve(draft.recorder.close()).catch(() => {});
       }
@@ -2391,15 +2388,6 @@
       record.disabled = false;
     }
 
-    function readFileBase64(blob) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(",")[1]);
-        reader.onerror = () => reject(new Error("Unable to read recording."));
-        reader.readAsDataURL(blob);
-      });
-    }
-
     function bindVoiceNotes() {
       const record = document.getElementById("voice-record");
       const preview = document.getElementById("voice-preview");
@@ -2412,7 +2400,6 @@
         draft.recording = false;
         record.disabled = true;
         status.textContent = "Preparing preview…";
-        clearTimeout(draft.timer);
         try {
           await draft.recorder.stop();
         } catch (error) {
@@ -2441,7 +2428,7 @@
           draft.recorder.ondataavailable = data => {
             if (voiceDraft !== draft) return;
             const blob = new Blob([data], { type: "audio/ogg" });
-            if (!blob.size || blob.size > 2 * 1024 * 1024) {
+            if (!blob.size || blob.size > 16 * 1024 * 1024) {
               clearVoiceDraft();
               showToast("Voice note could not be prepared.");
               return;
@@ -2462,8 +2449,7 @@
           discard.classList.remove("hidden");
           record.textContent = "Stop recording";
           record.disabled = false;
-          status.textContent = "Recording · up to 2 minutes";
-          draft.timer = setTimeout(() => void stopRecording(draft), 120000);
+          status.textContent = "Recording…";
         } catch (error) {
           if (voiceDraft === draft) {
             clearVoiceDraft();
@@ -2480,10 +2466,10 @@
         discard.disabled = true;
         record.disabled = true;
         try {
-          const voice_base64 = await readFileBase64(draft.blob);
+          const attachment = await saveOutboundMedia(draft.blob, "ogg");
           if (voiceDraft !== draft || draft.leadId !== state.activeLeadId) return;
           await apiFetch("/api/messages", { method: "POST", body: JSON.stringify({
-            lead_id: draft.leadId, mode: "voice", voice_base64,
+            lead_id: draft.leadId, mode: "voice", ...attachment,
           }) });
           if (voiceDraft === draft) clearVoiceDraft();
           if (draft.leadId === state.activeLeadId) await refreshChatMessages(draft.leadId);
@@ -2507,14 +2493,13 @@
         button.disabled = true;
         try {
           const query = new URLSearchParams({ lead_id: leadId, audio_id: button.dataset.playVoice });
-          const { audio } = await apiFetch("/api/messages?" + query);
+          const { blob } = await apiFetch("/api/messages?" + query, { asAttachment: true });
           if (!button.isConnected || leadId !== state.activeLeadId) return;
-          const bytes = Uint8Array.from(atob(audio.base64), char => char.charCodeAt(0));
           const player = document.createElement("audio");
           player.controls = true;
           player.className = "max-w-full";
           document.querySelectorAll("#chat-messages audio").forEach(previous => previous.pause());
-          const url = URL.createObjectURL(new Blob([bytes], { type: audio.mimeType }));
+          const url = URL.createObjectURL(blob);
           voicePlaybackUrls.add(url);
           player.src = url;
           button.replaceWith(player);
@@ -2535,30 +2520,33 @@
     }
 
     function isChatPdf(file) {
-      return /\.pdf$/i.test(file.name) && file.size > 0 && file.size <= 20 * 1024 * 1024;
+      return /\.pdf$/i.test(file.name) && file.size > 0 && file.size <= mediaLimit("pdf") * 1024 * 1024;
     }
 
-    async function stageChatPdf(file, leadId, mode) {
-      const { path, uploadUrl } = await apiFetch("/api/messages?action=pdf_upload", {
-        method: "POST",
-        body: JSON.stringify({ lead_id: leadId, mode, pdf_size: file.size }),
+    function mediaLimit(kind) {
+      return state.user?.media_limits?.[kind] ?? (kind === "pdf" ? 20 : 3);
+    }
+
+    async function saveOutboundMedia(file, kind) {
+      const size = file.size;
+      const digest = kind === "ogg" ? undefined : Array.from(
+        new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer())),
+        byte => byte.toString(16).padStart(2, "0")
+      ).join("");
+      const prepare = () => apiFetch("/api/messages?action=prepare_media", {
+        method: "POST", body: JSON.stringify({ kind, digest, size }),
       });
-      const form = new FormData();
-      form.append("cacheControl", "0");
-      form.append("", new Blob([file], { type: "application/pdf" }), file.name);
-      const uploaded = await fetch(uploadUrl, { method: "PUT", body: form });
-      if (!uploaded.ok) throw new Error("PDF upload failed. Please try again.");
-      return { pdf_path: path, pdf_filename: file.name };
-    }
-
-    async function discardChatPdf(pdf, leadId, mode) {
-      try {
-        await apiFetch("/api/messages?action=pdf_discard", {
-          method: "POST", body: JSON.stringify({ lead_id: leadId, mode, ...pdf }),
-        });
-      } catch {
-        // A discarded upload should not interrupt the active chat.
+      const { ref, uploadUrl, mime } = await prepare();
+      if (uploadUrl) {
+        const form = new FormData();
+        form.append("cacheControl", "0");
+        form.append("", new Blob([file], { type: mime }), file.name || "voice-note.ogg");
+        const uploaded = await fetch(uploadUrl, { method: "PUT", body: form });
+        if (!uploaded.ok) {
+          if (kind === "ogg" || (await prepare()).uploadUrl) throw new Error("Attachment upload failed. Try again.");
+        }
       }
+      return { media_ref: ref, media_filename: file.name };
     }
 
     function bindPdfComposer() {
@@ -2570,7 +2558,7 @@
         const file = input.files[0];
         if (file && !isChatPdf(file)) {
           clearPdfSelection();
-          showToast("Choose a valid PDF up to 20 MB.");
+          showToast(`Choose a valid PDF up to ${mediaLimit("pdf")} MB.`);
           return;
         }
         setDisabled(!file);
@@ -2582,9 +2570,8 @@
         input.disabled = true;
         setDisabled(true);
         try {
-          const pdf = await stageChatPdf(file, leadId, mode);
+          const pdf = await saveOutboundMedia(file, "pdf");
           if (input.files[0] !== file || state.activeLeadId !== leadId || state.composerMode !== "reply") {
-            await discardChatPdf(pdf, leadId, mode);
             return;
           }
           await apiFetch("/api/messages", { method: "POST", body: JSON.stringify({
@@ -3141,24 +3128,18 @@ Regards,
         if (mode === "reply" && !body) return;
         submit.disabled = true;
         try {
-          const { pdfFile, ...templateFields } = mode === "template"
+          const templateFields = mode === "template"
             ? await readTemplateValues("template-select-dropdown", template_name, template_lang) : {};
           if (leadId !== state.activeLeadId || mode !== state.composerMode) return;
           const freshTest = document.getElementById("fresh-coaching-test");
           const fresh_coaching_test = mode === "template" && freshTest.checked;
           if (fresh_coaching_test && !confirm("Send this template to your test number? A YES will reset this chat’s coaching stage and demo status.")) return;
-          const pdf = pdfFile ? await stageChatPdf(pdfFile, leadId, mode) : {};
-          const templateFile = document.querySelector("#inbox-template-values input[data-template-file]");
-          if (state.activeLeadId !== leadId || state.composerMode !== mode || (pdfFile && templateFile?.files[0] !== pdfFile)) {
-            if (pdfFile) await discardChatPdf(pdf, leadId, mode);
-            return;
-          }
-          await apiFetch("/api/messages", { method: "POST", body: JSON.stringify({ lead_id: leadId, body, mode, template_name, template_lang, fresh_coaching_test, ...templateFields, ...pdf }) });
+          await apiFetch("/api/messages", { method: "POST", body: JSON.stringify({ lead_id: leadId, body, mode, template_name, template_lang, fresh_coaching_test, ...templateFields }) });
           freshTest.checked = false;
           if (leadId === state.activeLeadId) {
-            if (pdfFile) {
+            if (templateFields.media_ref) {
               const file = document.querySelector("#inbox-template-values input[data-template-file]");
-              if (file?.files[0] === pdfFile) file.value = "";
+              if (file) file.value = "";
             }
             input.value = "";
             takeThread.classList.add("hidden");

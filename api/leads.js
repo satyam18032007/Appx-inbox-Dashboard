@@ -1,3 +1,4 @@
+const { savedTemplateHeader } = require("../lib/outbound-media");
 const { timingSafeEqual } = require("node:crypto");
 const { getActiveCampaignWorkflow } = require("../lib/campaign-workflow");
 const { getSupabase, requireUser, isBetaExpired, BETA_EXPIRED_MESSAGE, normalizePhone, sendMetaWhatsApp, getApprovedWhatsAppTemplate, formatSentTemplate, resolveTemplateHeader, CAMPAIGN_FOLLOW_UP_MARKER, getGeminiApiKey, getCampaignDateLeads } = require("./_lib");
@@ -207,6 +208,7 @@ async function runBulkCampaign(sb, user, payload, res) {
     template_params,
     template_media_url = "",
     template_image_base64,
+    media_ref, media_filename,
     template_var_mode = "none", // 'none' | 'name' | 'name_business'
     scheduled_at = "",
     workflow_id,
@@ -230,6 +232,9 @@ async function runBulkCampaign(sb, user, payload, res) {
         automatic_follow_up_templates.length) {
       return res.status(400).json({ error: "Use this workflow's approved template and campaign label for the opening message." });
     }
+  }
+  if (media_ref !== undefined && (!send_template || !media_ref || template_media_url || template_image_base64 !== undefined)) {
+    return res.status(400).json({ error: "Choose one attachment for the approved template." });
   }
   if (send_template && !template_name) return res.status(400).json({ error: "Choose an approved template." });
   if (send_template && template_params !== undefined &&
@@ -281,7 +286,8 @@ async function runBulkCampaign(sb, user, payload, res) {
     }
     try {
       if (template_params !== undefined) formatSentTemplate(approvedTemplate, template_params);
-      if (template_image_base64 === undefined) await resolveTemplateHeader(user, approvedTemplate, template_media_url);
+      if (media_ref) await savedTemplateHeader(sb, user, approvedTemplate, media_ref, media_filename);
+      else if (template_image_base64 === undefined) await resolveTemplateHeader(user, approvedTemplate, template_media_url);
       else if (approvedTemplate.header_format !== "IMAGE" || template_media_url) throw new Error("Choose an image header template and one attachment.");
     } catch (error) {
       return res.status(400).json({ error: error.message });
@@ -298,7 +304,8 @@ async function runBulkCampaign(sb, user, payload, res) {
   if (approvedTemplate) {
     try {
       if (template_params !== undefined) fixedTemplateBody = formatSentTemplate(approvedTemplate, template_params);
-      templateHeader = await resolveTemplateHeader(user, approvedTemplate, template_media_url, template_image_base64);
+      templateHeader = media_ref ? await savedTemplateHeader(sb, user, approvedTemplate, media_ref, media_filename)
+        : await resolveTemplateHeader(user, approvedTemplate, template_media_url, template_image_base64);
     } catch (error) {
       return res.status(400).json({ error: error.message });
     }

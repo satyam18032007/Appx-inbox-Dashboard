@@ -1,7 +1,8 @@
+const { prepareMedia, resolveSavedMedia, savedTemplateHeader, checkSize } = require("../lib/outbound-media");
 const { randomUUID } = require("node:crypto");
 const { Readable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
-const { getSupabase, requireUser, normalizePhone, downloadMetaMediaBase64, fetchMetaMedia, uploadWhatsAppVoice, uploadWhatsAppPdf, uploadWhatsAppPdfBytes, validateWhatsAppPdf, CHAT_PDF_MAX_BYTES, ASSET_BUCKET, ensurePrivateAssetStorage, sendMetaWhatsApp, getApprovedWhatsAppTemplate, formatSentTemplate, resolveTemplateHeader, takeWhatsAppThread, COACHING_TEST_MARKER, getGeminiApiKey, generateGeminiText, replyLanguageInstruction } = require("./_lib");
+const { getSupabase, requireUser, normalizePhone, fetchMetaMedia, uploadWhatsAppVoice, uploadWhatsAppPdf, uploadWhatsAppPdfBytes, validateWhatsAppPdf, CHAT_PDF_MAX_BYTES, ASSET_BUCKET, ensurePrivateAssetStorage, sendMetaWhatsApp, getApprovedWhatsAppTemplate, formatSentTemplate, resolveTemplateHeader, takeWhatsAppThread, COACHING_TEST_MARKER, getGeminiApiKey, generateGeminiText, replyLanguageInstruction } = require("./_lib");
 
 const attachmentTypes = new Map(Object.entries({
   "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif",
@@ -47,6 +48,10 @@ module.exports = async (req, res) => {
     const user = await requireUser(req, res, "messages");
     if (!user) return;
     const sb = getSupabase();
+
+    if (req.method === "POST" && req.query.action === "prepare_media") {
+      return res.json(await prepareMedia(sb, user, req.body || {}));
+    }
 
     if (req.method === "POST" && req.query.action === "draft_reply") {
       const leadId = Number(req.body?.lead_id);
@@ -106,11 +111,16 @@ module.exports = async (req, res) => {
           .eq("id", id).eq("lead_id", leadId).eq("user_id", user.id).maybeSingle();
         if (error) throw error;
         if (!message?.audio_media_id) return res.status(404).json({ error: "Voice note not found." });
-        const audio = await downloadMetaMediaBase64(user, message.audio_media_id, 2 * 1024 * 1024);
-        if (!audio || !/^audio\//i.test(audio.mimeType)) {
-          return res.status(410).json({ error: "This voice note is unavailable from WhatsApp or is too large for playback here." });
+        const media = await fetchMetaMedia(user, message.audio_media_id, AbortSignal.timeout(30000));
+        const mime = String(media?.mimeType || "").split(";")[0].trim().toLowerCase();
+        if (!media || !mime.startsWith("audio/") || !attachmentTypes.has(mime)) {
+          return res.status(410).json({ error: "This voice note is unavailable from WhatsApp." });
         }
-        return res.status(200).json({ audio });
+        res.setHeader("Content-Type", mime);
+        res.setHeader("Cache-Control", "private, no-store");
+        res.status(200);
+        await pipeline(Readable.fromWeb(media.response.body), res);
+        return;
       }
 
       if (user.team_role !== "viewer") await sb.from("leads").update({ unread_count: 0 }).eq("id", leadId).eq("user_id", user.id);
@@ -125,12 +135,17 @@ module.exports = async (req, res) => {
     }
 
     if (req.method === "POST") {
-      const { lead_id, body = "", mode = "reply", template_name = "", template_lang = "en", template_params = [], template_media_url = "", template_image_base64, voice_base64, pdf_base64, pdf_path, pdf_filename, pdf_size, fresh_coaching_test = false } = req.body || {};
+      const { lead_id, body = "", mode = "reply", template_name = "", template_lang = "en", template_params = [], template_media_url = "", template_image_base64, media_ref, media_filename, voice_base64, pdf_base64, pdf_path, pdf_filename, pdf_size, fresh_coaching_test = false } = req.body || {};
       const leadId = Number(lead_id);
       if (!Number.isSafeInteger(leadId) || leadId < 1) return res.status(400).json({ error: "lead_id required." });
       const preparingPdf = req.query.action === "pdf_upload";
       const pdfLink = mode === "document_link";
       const pdfPrefix = `${user.id}/chat-pdfs/${leadId}/`;
+      if (media_ref !== undefined && (pdf_path !== undefined || pdf_base64 !== undefined ||
+          voice_base64 !== undefined || template_media_url || template_image_base64 !== undefined ||
+          !["voice", "document", "document_link", "template"].includes(mode))) {
+        throw new Error("Choose one attachment for this message.");
+      }
       if (pdf_path !== undefined && (typeof pdf_path !== "string" || !pdf_path.startsWith(pdfPrefix) ||
           !/^[a-f0-9-]{36}\.pdf$/.test(pdf_path.slice(pdfPrefix.length)) ||
           pdf_base64 !== undefined || !["document", "document_link", "template"].includes(mode))) {
@@ -191,6 +206,7 @@ module.exports = async (req, res) => {
         if (!user.whatsapp_token || !/^\d+$/.test(user.phone_number_id || "")) {
           return res.status(400).json({ error: "Connect WhatsApp first." });
         }
+        checkSize(user, "pdf", pdf_size);
         await ensurePrivateAssetStorage(sb);
         const path = pdfPrefix + randomUUID() + ".pdf";
         const { data, error } = await sb.storage.from(ASSET_BUCKET).createSignedUploadUrl(path, { upsert: false });
@@ -201,7 +217,9 @@ module.exports = async (req, res) => {
       let audioMediaId;
       let documentMediaId;
       let documentFilename;
-      if (mode === "voice") {
+      if (mode === "voice" && media_ref) {
+        audioMediaId = (await resolveSavedMedia(sb, user, media_ref, "voice")).id;
+      } else if (mode === "voice") {
         if (typeof voice_base64 !== "string" || voice_base64.length > 2800000) {
           return res.status(400).json({ error: "Record a voice note under 2 MB." });
         }
@@ -213,8 +231,9 @@ module.exports = async (req, res) => {
         audioMediaId = await uploadWhatsAppVoice(user, audio);
       }
       if (mode === "document") {
-        const document = pdf_path
-          ? await uploadStagedPdf(user, sb.storage.from(ASSET_BUCKET), pdf_path, pdf_filename)
+        const document = media_ref
+          ? await resolveSavedMedia(sb, user, media_ref, "document", media_filename)
+          : pdf_path ? await uploadStagedPdf(user, sb.storage.from(ASSET_BUCKET), pdf_path, pdf_filename)
           : await uploadWhatsAppPdf(user, pdf_base64, pdf_filename);
         documentFilename = document.filename;
         documentMediaId = document.id;
@@ -240,10 +259,15 @@ module.exports = async (req, res) => {
       let templateHeader = null;
       let storedBody = mode === "voice" ? "[Voice Note sent]" : cleanText;
       if (mode === "document") storedBody = `[PDF] ${documentFilename}`;
-      if (pdfLink) {
+      if (pdfLink && media_ref) {
+        const { filename, url } = await resolveSavedMedia(sb, user, media_ref, "document", media_filename, true);
+        storedBody = `Download ${filename} (link valid for 48 hours):\n${url}`;
+      } else if (pdfLink) {
         if (!pdf_path) return res.status(400).json({ error: "Select a PDF to share as a link." });
         const bucket = sb.storage.from(ASSET_BUCKET);
-        const filename = validateWhatsAppPdf(await readStagedPdf(bucket, pdf_path), pdf_filename);
+        const pdf = await readStagedPdf(bucket, pdf_path);
+        checkSize(user, "pdf", pdf.length);
+        const filename = validateWhatsAppPdf(pdf, pdf_filename);
         const sharedPath = `${user.id}/shared-pdfs/${randomUUID()}.pdf`;
         const { error: moveError } = await bucket.move(pdf_path, sharedPath);
         if (moveError) throw new Error("Could not prepare the PDF download. Try again.");
@@ -257,7 +281,9 @@ module.exports = async (req, res) => {
       if (approvedTemplate) {
         try {
           storedBody = formatSentTemplate(approvedTemplate, template_params);
-          if (pdf_path) {
+          if (media_ref) {
+            templateHeader = await savedTemplateHeader(sb, user, approvedTemplate, media_ref, media_filename);
+          } else if (pdf_path) {
             if (approvedTemplate.header_format !== "DOCUMENT" || template_media_url || template_image_base64 !== undefined) {
               throw new Error("Select an approved Document header template and attach one PDF.");
             }

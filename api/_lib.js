@@ -137,6 +137,7 @@ function sanitizeUser(u) {
       id: u.id, name: u.name, email: u.member_name, team_role: u.team_role,
       meta_configured: Boolean(u.whatsapp_token && u.phone_number_id),
       beta_ends_at: u.beta_ends_at || null,
+      media_limits: require("../lib/outbound-media").mediaLimits(u),
       beta_expired: isBetaExpired(u),
       beta_message_quota: quota,
       workspace_preferences: u.workspace_preferences || {},
@@ -147,6 +148,7 @@ function sanitizeUser(u) {
     name: u.name,
     email: u.email,
     beta_ends_at: u.beta_ends_at || null,
+    media_limits: require("../lib/outbound-media").mediaLimits(u),
     beta_expired: isBetaExpired(u),
     beta_message_quota: quota,
     workspace_preferences: u.workspace_preferences || {},
@@ -225,7 +227,7 @@ async function uploadWhatsAppVoice(user, data) {
   return uploadWhatsAppMedia(user, data, "audio/ogg", "voice-note.ogg", "voice note");
 }
 
-const CHAT_PDF_MAX_BYTES = 20 * 1024 * 1024;
+const CHAT_PDF_MAX_BYTES = 25 * 1024 * 1024;
 
 async function uploadWhatsAppPdf(user, base64, filename) {
   // Keep the encoded file below Vercel's default request limit.
@@ -236,13 +238,14 @@ async function uploadWhatsAppPdf(user, base64, filename) {
 }
 
 async function uploadWhatsAppPdfBytes(user, pdf, filename) {
+  require("../lib/outbound-media").checkSize(user, "pdf", pdf.length);
   const safeName = validateWhatsAppPdf(pdf, filename);
   const id = await uploadWhatsAppMedia(user, pdf, "application/pdf", safeName, "PDF");
   return { id, filename: safeName };
 }
 
 function validateWhatsAppPdf(pdf, filename) {
-  if (pdf.length > CHAT_PDF_MAX_BYTES) throw new Error("Choose a PDF up to 20 MB.");
+  if (pdf.length > CHAT_PDF_MAX_BYTES) throw new Error("Choose a PDF up to 25 MB.");
   if (pdf.toString("ascii", 0, 5) !== "%PDF-" ||
       typeof filename !== "string" || !/\.pdf$/i.test(filename)) {
     throw new Error("Choose a valid PDF file.");
@@ -866,6 +869,7 @@ module.exports = {
   downloadMetaMediaBase64,
   fetchMetaMedia,
   uploadWhatsAppVoice,
+  uploadWhatsAppMedia,
   uploadWhatsAppPdf,
   uploadWhatsAppPdfBytes,
   validateWhatsAppPdf,

@@ -76,3 +76,9 @@ Viewers can read the business inbox, dashboard, and leads. Operators can also ad
 ## Security Update
 
 Run the updated supabase_schema.sql before deploying. New sessions last up to 30 days in the same browser. Sign out to revoke the current session immediately. Older 24-hour sessions retain their original expiry. Bookmark `/app?view=inbox` to open the Inbox directly. Each workspace owner configures the Meta App Secret for their own WhatsApp connection. Invited teammates use the workspace owner's connection under their assigned role. Teammates who also run their own workspace configure their own WhatsApp connection there. Meta webhook POST deliveries are rejected until the signing secret is configured and the signed phone number matches the connected phone number.
+
+## Outbound media
+
+AppX stores one private copy per workspace and file hash for local PDF and image attachments. WhatsApp media IDs are reused per connected sender for up to 25 days. Campaign jobs store a reference. Temporary voice uploads are removed after use.
+
+Set the server-only environment variables APPX_MONTHLY_WORKSPACES and APPX_YEARLY_WORKSPACES to comma-separated workspace IDs to assign media allowances before billing integration is available. Monthly allows PDF 10 MB and image 3 MB. Yearly allows PDF 25 MB and image 5 MB. Existing unassigned workspaces have PDF 20 MB and image 3 MB. The shared WhatsApp voice limit is 16 MB. The private appx-outbound-media bucket is created on first upload.
