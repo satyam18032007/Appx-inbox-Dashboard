@@ -66,6 +66,7 @@
           </div>
           <div id="auth-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></div>
           <button id="auth-submit-btn" type="submit" class="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium transition">Sign In</button>
+          <a href="/app" id="auth-existing-workspace" class="hidden block text-center text-xs font-medium text-indigo-700 underline">Back to existing workspace</a>
         </form>
       </div>
     </div>
@@ -895,8 +896,10 @@
     function avatarDigits(phone) { const d = String(phone || "").replace(/\D/g, ""); return d.slice(-2) || "AX"; }
     function avatarColor(id) { return AVATAR_COLORS[Number(id || 0) % AVATAR_COLORS.length]; }
 
-    const workspaceId = new URLSearchParams(location.search).get("workspace");
     const inviteCode = new URLSearchParams(location.hash.slice(1)).get("invite");
+    const authQuery = new URLSearchParams(location.search);
+    const signupRequested = authQuery.get("signup") === "1" && !inviteCode;
+    const workspaceId = signupRequested ? null : authQuery.get("workspace");
 
     function switchWorkspace(id) {
       const url = new URL(location.href);
@@ -2146,7 +2149,7 @@
       });
       document.getElementById("auth-mode-tabs").addEventListener("click", e => {
         const btn = e.target.closest(".auth-mode-btn");
-        if (!btn) return;
+        if (!btn || document.getElementById("auth-submit-btn").disabled) return;
         state.authMode = btn.dataset.authMode;
         document.querySelectorAll(".auth-mode-btn").forEach(b => b.className = b.dataset.authMode === state.authMode ? "auth-mode-btn py-1.5 rounded-md bg-white text-slate-900 shadow-sm" : "auth-mode-btn py-1.5 rounded-md text-slate-600");
         document.getElementById("auth-name-wrap").classList.toggle("hidden", state.authMode !== "register");
@@ -2154,24 +2157,37 @@
         const password = document.querySelector('#auth-screen input[name="password"]');
         password.minLength = state.authMode === "register" ? 10 : 1;
         password.placeholder = state.authMode === "register" ? "At least 10 characters" : "Password";
+        password.autocomplete = state.authMode === "register" ? "new-password" : "current-password";
+        document.getElementById("auth-error").classList.add("hidden");
       });
 
       document.getElementById("auth-form").addEventListener("submit", async e => {
         e.preventDefault();
+        const submit = document.getElementById("auth-submit-btn");
+        if (submit.disabled) return;
+        submit.disabled = true;
+        const mode = state.authMode;
         const errEl = document.getElementById("auth-error"); errEl.classList.add("hidden");
-        const fd = Object.fromEntries(new FormData(e.target).entries());
+        const fd = Object.fromEntries(new FormData(e.currentTarget).entries());
         try {
-          const data = await apiFetch(`/api/auth?action=${state.authMode}`, { method: "POST", body: JSON.stringify(fd) });
+          const data = await apiFetch(`/api/auth?action=${mode}`, { method: "POST", body: JSON.stringify(fd) });
           state.token = crypto.randomUUID(); state.user = data.user;
+          if (signupRequested) {
+            const destination = new URL(location.href);
+            destination.searchParams.delete("signup");
+            destination.searchParams.delete("workspace");
+            history.replaceState(null, "", destination);
+          }
           try { localStorage.setItem("appx_signed_in", state.token); } catch (ex) {}
           if (await acceptTeamInvite()) return;
           await refreshData();
           switchTab(state.user.workspace_preferences?.home || "chat");
           if (state.leads.length) await openChatThread(state.leads[0].id);
           loadMetaTemplates(true);
-          if (state.authMode === "register" && !state.user.team_role) openAiOnboarding(true);
+          if (mode === "register" && !state.user.team_role) openAiOnboarding(true);
           else if (!state.user.team_role && !state.user.meta_configured) openModal("modal-meta-setup");
         } catch (err) { errEl.textContent = err.message; errEl.classList.remove("hidden"); }
+        finally { submit.disabled = false; }
       });
 
       
@@ -2870,13 +2886,15 @@ Regards,
 
     async function init() {
       bindEvents();
-      if (new URLSearchParams(location.search).get("signup") === "1" && !inviteCode) {
+      try { localStorage.removeItem("appx_vercel_token"); } catch {}
+      scheduleInboxRefresh();
+      if (signupRequested) {
+        document.getElementById("auth-existing-workspace").classList.remove("hidden");
         document.querySelector('[data-auth-mode="register"]').click();
+        return;
       }
       // The HttpOnly session cookie is the source of truth, even without local storage.
       state.token = crypto.randomUUID();
-      try { localStorage.removeItem("appx_vercel_token"); } catch {}
-      scheduleInboxRefresh();
       if (await acceptTeamInvite()) return;
       try {
         await refreshData();
