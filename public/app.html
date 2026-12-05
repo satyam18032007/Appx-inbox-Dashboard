@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
   <title>AppX Inbox — WhatsApp AI CRM</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -161,7 +161,7 @@
 
     <!-- VIEW 1: INBOX -->
     <section id="view-chat" class="flex-1 flex flex-col lg:flex-row lg:overflow-hidden bg-white">
-      <aside class="w-full lg:w-[360px] xl:w-[390px] border-r border-slate-200 flex flex-col lg:h-full shrink-0 bg-white">
+      <aside id="inbox-chat-list" class="w-full lg:w-[360px] xl:w-[390px] border-r border-slate-200 flex flex-col lg:h-full shrink-0 bg-white" aria-label="Inbox conversations">
         <div class="p-4 pb-3 space-y-3 border-b border-slate-200">
           <div class="flex items-center justify-between">
             <h1 class="text-xl font-bold text-slate-900">Inbox</h1>
@@ -194,9 +194,10 @@
         <div id="chat-lead-list" class="max-h-48 lg:max-h-none flex-1 overflow-y-auto divide-y divide-slate-100"></div>
       </aside>
 
-      <div class="flex-1 flex flex-col min-h-0 lg:h-full min-w-0">
-        <div class="px-5 py-3 border-b border-slate-200 bg-white flex items-center justify-between gap-3">
+      <div id="inbox-thread" class="flex-1 flex flex-col min-h-0 lg:h-full min-w-0">
+        <div id="inbox-thread-header" class="px-5 py-3 border-b border-slate-200 bg-white flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
+            <button id="btn-back-to-inbox" type="button" aria-label="Back to Inbox"><span aria-hidden="true">←</span></button>
             <div id="chat-active-avatar" class="w-9 h-9 rounded-full bg-slate-100 text-slate-600 font-semibold text-xs flex items-center justify-center shrink-0">--</div>
             <div class="min-w-0">
               <div id="chat-active-name" class="font-semibold text-sm text-slate-900 truncate">No conversation selected</div>
@@ -216,59 +217,61 @@
         </div>
 
         <div id="chat-composer" class="hidden border-t border-slate-200 bg-white px-5 py-3 space-y-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div class="text-slate-500 flex items-center gap-1.5">
-              <span id="reply-window-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-              <span id="reply-window-label">Select a conversation</span>
-              <button type="button" id="btn-take-thread" class="hidden px-2 py-1 rounded border border-indigo-300 text-indigo-700">Take chat control</button>
+          <div class="chat-compose-options space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="text-slate-500 flex items-center gap-1.5">
+                <span id="reply-window-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                <span id="reply-window-label">Select a conversation</span>
+                <button type="button" id="btn-take-thread" class="hidden px-2 py-1 rounded border border-indigo-300 text-indigo-700">Take chat control</button>
+              </div>
+              <div class="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg" id="composer-mode-toggle">
+                <button type="button" data-cmode="reply" class="cmode-btn px-2.5 py-1 rounded-md bg-white text-indigo-700 font-medium shadow-sm">Reply</button>
+                <button type="button" data-cmode="template" class="cmode-btn px-2.5 py-1 rounded-md text-slate-600 font-medium">Template</button>
+              </div>
             </div>
-            <div class="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg" id="composer-mode-toggle">
-              <button type="button" data-cmode="reply" class="cmode-btn px-2.5 py-1 rounded-md bg-white text-indigo-700 font-medium shadow-sm">Reply</button>
-              <button type="button" data-cmode="template" class="cmode-btn px-2.5 py-1 rounded-md text-slate-600 font-medium">Template</button>
-            </div>
-          </div>
 
-          <div class="flex flex-wrap items-center gap-2 text-xs">
-            <button id="chat-ai-draft" type="button" class="rounded-lg border border-indigo-200 px-2.5 py-1.5 font-medium text-indigo-700 disabled:opacity-50">Draft with AI</button>
-            <button id="chat-ai-toggle" type="button" class="rounded-lg border border-slate-200 px-2.5 py-1.5 font-medium text-slate-700">Pause AI</button>
-            <span id="chat-contact-tags" class="text-slate-600"></span>
-          </div>
-          <div id="chat-ai-preview" class="hidden rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs">
-            <p id="chat-ai-preview-text" class="whitespace-pre-wrap break-words" aria-live="polite"></p>
-            <button id="chat-ai-use" type="button" class="mt-2 hidden rounded-md border border-indigo-200 px-2 py-1 font-semibold text-indigo-700">Use draft</button>
-          </div>
-          <div id="template-picker-bar" class="hidden space-y-1.5 text-xs bg-indigo-50/70 border border-indigo-100 rounded-lg px-3 py-2">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="font-medium text-indigo-800">Meta Template:</span>
-              <select id="template-select-dropdown" class="flex-1 min-w-[160px] px-2.5 py-1 rounded border border-indigo-200 bg-white text-slate-800">
-                <option value="">Click Sync to load your Meta templates...</option>
-              </select>
-              <button type="button" id="btn-sync-templates" class="px-2.5 py-1 rounded bg-indigo-600 text-white font-medium hover:bg-indigo-700">↻ Sync</button>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <button id="chat-ai-draft" type="button" class="rounded-lg border border-indigo-200 px-2.5 py-1.5 font-medium text-indigo-700 disabled:opacity-50">Draft with AI</button>
+              <button id="chat-ai-toggle" type="button" class="rounded-lg border border-slate-200 px-2.5 py-1.5 font-medium text-slate-700">Pause AI</button>
+              <span id="chat-contact-tags" class="text-slate-600"></span>
             </div>
-            <div id="inbox-template-values" class="grid grid-cols-2 gap-2"></div>
-            <p id="inbox-document-template-hint" class="text-indigo-700">To send a PDF here, select an approved template with a Document header.</p>
-            <div class="flex items-center gap-2">
-              <input id="template-name-input" form="chat-send-form" placeholder="Template name" class="flex-1 px-2 py-1 rounded border border-indigo-200 bg-white text-slate-700 text-[11px]" />
-              <input id="template-lang-input" form="chat-send-form" placeholder="Lang (en)" value="en" class="w-20 px-2 py-1 rounded border border-indigo-200 bg-white text-slate-700 text-[11px]" />
-              <label data-coaching-only class="col-span-2 flex items-center gap-2 text-xs text-slate-700">
-                <input id="fresh-coaching-test" type="checkbox" class="rounded border-slate-300" />
-                Start fresh coaching test on YES (use your own test number)
-              </label>
+            <div id="chat-ai-preview" class="hidden rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs">
+              <p id="chat-ai-preview-text" class="whitespace-pre-wrap break-words" aria-live="polite"></p>
+              <button id="chat-ai-use" type="button" class="mt-2 hidden rounded-md border border-indigo-200 px-2 py-1 font-semibold text-indigo-700">Use draft</button>
             </div>
-          </div>
+            <div id="template-picker-bar" class="hidden space-y-1.5 text-xs bg-indigo-50/70 border border-indigo-100 rounded-lg px-3 py-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-medium text-indigo-800">Meta Template:</span>
+                <select id="template-select-dropdown" class="flex-1 min-w-[160px] px-2.5 py-1 rounded border border-indigo-200 bg-white text-slate-800">
+                  <option value="">Click Sync to load your Meta templates...</option>
+                </select>
+                <button type="button" id="btn-sync-templates" class="px-2.5 py-1 rounded bg-indigo-600 text-white font-medium hover:bg-indigo-700">↻ Sync</button>
+              </div>
+              <div id="inbox-template-values" class="grid grid-cols-2 gap-2"></div>
+              <p id="inbox-document-template-hint" class="text-indigo-700">To send a PDF here, select an approved template with a Document header.</p>
+              <div class="flex items-center gap-2">
+                <input id="template-name-input" form="chat-send-form" placeholder="Template name" class="flex-1 px-2 py-1 rounded border border-indigo-200 bg-white text-slate-700 text-[11px]" />
+                <input id="template-lang-input" form="chat-send-form" placeholder="Lang (en)" value="en" class="w-20 px-2 py-1 rounded border border-indigo-200 bg-white text-slate-700 text-[11px]" />
+                <label data-coaching-only class="col-span-2 flex items-center gap-2 text-xs text-slate-700">
+                  <input id="fresh-coaching-test" type="checkbox" class="rounded border-slate-300" />
+                  Start fresh coaching test on YES (use your own test number)
+                </label>
+              </div>
+            </div>
 
-          <div id="voice-composer" class="hidden flex flex-wrap items-center gap-2 text-xs">
-            <button type="button" id="voice-record" class="rounded-lg border border-indigo-200 px-3 py-2 text-indigo-700">Record voice note</button>
-            <audio id="voice-preview" class="hidden max-w-full" controls preload="none"></audio>
-            <button type="button" id="voice-send" class="hidden rounded-lg bg-indigo-600 px-3 py-2 text-white">Send voice note</button>
-            <button type="button" id="voice-discard" class="hidden rounded-lg border px-3 py-2">Discard</button>
-            <span id="voice-status" role="status"></span>
-          </div>
-          <div id="pdf-composer" class="hidden flex flex-wrap items-center gap-2 text-xs">
-            <label for="chat-pdf" class="font-medium text-slate-700">Attach PDF (up to 20 MB)</label>
-            <input id="chat-pdf" type="file" accept=".pdf,application/pdf" class="max-w-full text-xs" />
-            <button type="button" id="chat-pdf-send" disabled class="rounded-lg border border-indigo-200 px-3 py-2 text-indigo-700 disabled:opacity-50">Send PDF</button>
-            <button type="button" id="chat-pdf-send-link" disabled title="Send a download link valid for 48 hours" class="rounded-lg border border-indigo-200 px-3 py-2 text-indigo-700 disabled:opacity-50">Send as link</button>
+            <div id="voice-composer" class="hidden flex flex-wrap items-center gap-2 text-xs">
+              <button type="button" id="voice-record" class="rounded-lg border border-indigo-200 px-3 py-2 text-indigo-700">Record voice note</button>
+              <audio id="voice-preview" class="hidden max-w-full" controls preload="none"></audio>
+              <button type="button" id="voice-send" class="hidden rounded-lg bg-indigo-600 px-3 py-2 text-white">Send voice note</button>
+              <button type="button" id="voice-discard" class="hidden rounded-lg border px-3 py-2">Discard</button>
+              <span id="voice-status" role="status"></span>
+            </div>
+            <div id="pdf-composer" class="hidden flex flex-wrap items-center gap-2 text-xs">
+              <label for="chat-pdf" class="font-medium text-slate-700">Attach PDF (up to 20 MB)</label>
+              <input id="chat-pdf" type="file" accept=".pdf,application/pdf" class="max-w-full text-xs" />
+              <button type="button" id="chat-pdf-send" disabled class="rounded-lg border border-indigo-200 px-3 py-2 text-indigo-700 disabled:opacity-50">Send PDF</button>
+              <button type="button" id="chat-pdf-send-link" disabled title="Send a download link valid for 48 hours" class="rounded-lg border border-indigo-200 px-3 py-2 text-indigo-700 disabled:opacity-50">Send as link</button>
+            </div>
           </div>
           <form id="chat-send-form" class="flex items-center gap-2.5">
             <input id="chat-input" type="text" enterkeyhint="send" placeholder="Write a reply..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white" />
@@ -283,7 +286,7 @@
       <aside id="details-drawer" data-enter-action="btn-save-details" class="hidden w-full lg:w-80 border-l border-slate-200 bg-white p-4 overflow-y-auto space-y-4 shrink-0">
         <div class="flex items-center justify-between border-b border-slate-200 pb-3">
           <h3 class="font-semibold text-sm text-slate-900">Lead &amp; AI Details</h3>
-          <button id="btn-close-details" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button>
+          <button id="btn-close-details" type="button" aria-label="Close lead details" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button>
         </div>
         <div class="space-y-3 text-xs">
           <label class="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 border border-slate-200 cursor-pointer">
@@ -985,6 +988,7 @@
 
     function signOutLocal() {
       setWorkspaceMenu(false);
+      setMobileThread(false);
       document.getElementById("ai-onboard-dialog").close();
       document.getElementById("chat-attachment-preview").close();
       clearPdfSelection();
@@ -1553,6 +1557,8 @@
     }
 
     async function openChatThread(leadId) {
+      const lead = state.leads.find(l => l.id === leadId);
+      if (!lead) return;
       const switching = leadId !== state.activeLeadId;
       if (switching) {
         clearVoiceDraft(); clearVoicePlayback(); clearPdfSelection();
@@ -1564,8 +1570,6 @@
       }
       if (state.activeLeadId !== leadId) document.getElementById("fresh-coaching-test").checked = false;
       state.activeLeadId = leadId;
-      const lead = state.leads.find(l => l.id === leadId);
-      if (!lead) return;
 
       const av = document.getElementById("chat-active-avatar");
       av.textContent = avatarDigits(lead.phone);
@@ -1591,6 +1595,28 @@
       document.getElementById("det-notes").value = lead.notes || "";
 
       await refreshChatMessages(leadId);
+    }
+
+    function setMobileThread(open) {
+      document.getElementById("app-shell").dataset.mobileThread = String(open);
+      if (!open) document.getElementById("details-drawer").classList.add("hidden");
+    }
+
+    async function selectChatThread(leadId) {
+      if (!state.leads.some(lead => lead.id === leadId)) return;
+      if (mobileWorkspace.matches) {
+        const messages = document.getElementById("chat-messages");
+        if (messages.dataset.leadId !== String(leadId)) {
+          messages.innerHTML = '<p class="p-3 text-center text-sm text-slate-500" role="status">Loading messages…</p>';
+        }
+        setMobileThread(true);
+        document.getElementById("btn-back-to-inbox").focus({ preventScroll: true });
+      }
+      try {
+        await openChatThread(leadId);
+      } catch (error) {
+        if (leadId === state.activeLeadId) showToast(error.message);
+      }
     }
 
     async function refreshChatMessages(leadId) {
@@ -1635,7 +1661,9 @@
           `;
         }).join("")
         : `<div class="text-center text-xs text-slate-400 mt-10">No messages yet. Switch to Template mode to start the conversation.</div>`;
-      box.scrollTop = box.scrollHeight;
+      requestAnimationFrame(() => {
+        if (box.dataset.leadId === String(leadId)) box.scrollTop = box.scrollHeight;
+      });
       renderChatList();
     }
 
@@ -1719,6 +1747,7 @@
     }
 
     function switchTab(tab, destination = "") {
+      if (mobileWorkspace.matches) setMobileThread(false);
       state.activeTab = tab;
       ["chat", "dashboard", "sheet", "ai", "automations"].forEach(t => document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab));
       document.querySelectorAll(".nav-tab").forEach(btn => {
@@ -1743,17 +1772,17 @@
       } else if (matchMedia("(max-width: 1023px)").matches) window.scrollTo(0, 0);
     }
 
-    const desktopWorkspace = matchMedia("(min-width: 1024px)");
+    const mobileWorkspace = matchMedia("(max-width: 1023px), (max-device-width: 600px) and (pointer: coarse)");
     const sidebarPreferenceKey = "appx-desktop-sidebar-collapsed";
 
     function setWorkspaceMenu(open) {
       const shell = document.getElementById("app-shell");
       const button = document.getElementById("btn-workspace-menu");
       const wasOpen = shell.dataset.menuOpen === "true";
-      open = open && !desktopWorkspace.matches;
+      open = open && mobileWorkspace.matches;
       shell.dataset.menuOpen = String(open);
       document.getElementById("workspace-stage").inert = open;
-      const expanded = desktopWorkspace.matches ? shell.dataset.sidebarCollapsed !== "true" : open;
+      const expanded = mobileWorkspace.matches ? open : shell.dataset.sidebarCollapsed !== "true";
       button.setAttribute("aria-expanded", String(expanded));
       const label = expanded ? "Hide sidebar" : "Open sidebar";
       button.setAttribute("aria-label", label);
@@ -2247,7 +2276,7 @@
           if (await acceptTeamInvite()) return;
           await refreshData();
           switchTab(state.user.workspace_preferences?.home || "chat");
-          if (state.leads.length) await openChatThread(state.leads[0].id);
+          if (!mobileWorkspace.matches && state.leads.length) await openChatThread(state.leads[0].id);
           loadMetaTemplates(true);
           if (mode === "register" && !state.user.team_role) openAiOnboarding(true);
           else if (!state.user.team_role && !state.user.meta_configured) openModal("modal-meta-setup");
@@ -2347,7 +2376,7 @@ Regards,
       try { shell.dataset.sidebarCollapsed = String(localStorage.getItem(sidebarPreferenceKey) === "true"); } catch {}
       setWorkspaceMenu(false);
       document.getElementById("btn-workspace-menu").addEventListener("click", () => {
-        if (!desktopWorkspace.matches) {
+        if (mobileWorkspace.matches) {
           setWorkspaceMenu(true);
           return;
         }
@@ -2359,7 +2388,7 @@ Regards,
       document.addEventListener("keydown", event => {
         if (event.key === "Escape") setWorkspaceMenu(false);
       });
-      desktopWorkspace.addEventListener("change", () => setWorkspaceMenu(false));
+      mobileWorkspace.addEventListener("change", () => setWorkspaceMenu(false));
       const preferencesForm = document.getElementById("form-workspace-preferences");
       const preferencesError = document.getElementById("workspace-preferences-error");
       document.getElementById("btn-workspace-preferences").addEventListener("click", () => {
@@ -2434,7 +2463,15 @@ Regards,
       });
 
       document.getElementById("chat-search").addEventListener("input", renderChatList);
-      document.getElementById("chat-lead-list").addEventListener("click", async e => { const b = e.target.closest("[data-action='select-chat']"); if (b) await openChatThread(Number(b.dataset.id)); });
+      document.getElementById("chat-lead-list").addEventListener("click", e => {
+        const row = e.target.closest("[data-action='select-chat']");
+        if (row) selectChatThread(Number(row.dataset.id));
+      });
+      document.getElementById("btn-back-to-inbox").addEventListener("click", () => {
+        setMobileThread(false);
+        const row = document.querySelector(`#chat-lead-list [data-id="${state.activeLeadId}"]`);
+        (row || document.getElementById("chat-search")).focus({ preventScroll: true });
+      });
 
       document.getElementById("composer-mode-toggle").addEventListener("click", e => {
         const btn = e.target.closest(".cmode-btn"); if (!btn) return;
@@ -2574,7 +2611,7 @@ Regards,
         await refreshData(); await openChatThread(state.activeLeadId); showToast("Saved!");
       });
 
-      document.getElementById("followup-queue").addEventListener("click", async e => { const b = e.target.closest("[data-action='open-chat']"); if (b) { switchTab("chat"); await openChatThread(Number(b.dataset.id)); } });
+      document.getElementById("followup-queue").addEventListener("click", e => { const b = e.target.closest("[data-action='open-chat']"); if (b) { switchTab("chat"); selectChatThread(Number(b.dataset.id)); } });
       document.getElementById("sheet-search").addEventListener("input", renderSheet);
       document.getElementById("sheet-failed-only").addEventListener("change", renderSheet);
       document.getElementById("sheet-download-failed").addEventListener("click", async () => {
@@ -2614,7 +2651,7 @@ Regards,
       document.getElementById("sheet-tbody").addEventListener("click", async e => {
         const b = e.target.closest("[data-action]"); if (!b) return;
         const id = Number(b.dataset.id);
-        if (b.dataset.action === "open-chat") { switchTab("chat"); await openChatThread(id); }
+        if (b.dataset.action === "open-chat") { switchTab("chat"); await selectChatThread(id); }
         else if (b.dataset.action === "delete-lead") { await apiFetch(`/api/leads?id=${id}`, { method: "DELETE" }); await refreshData(); showToast("Deleted"); }
       });
 
@@ -2968,7 +3005,7 @@ Regards,
           history.replaceState(null, "", location.pathname + location.search);
           showToast("Your team access ended. You are in your own workspace.");
         }
-        if (state.leads.length) await openChatThread(state.leads[0].id);
+        if (!mobileWorkspace.matches && state.leads.length) await openChatThread(state.leads[0].id);
         loadMetaTemplates(true);
       } catch (e) {
         if (state.token) showToast("Could not finish loading AppX. Retrying your session.");
@@ -2989,8 +3026,10 @@ Regards,
           const previousLead = state.leads.find(lead => lead.id === leadId);
           await refreshData();
           if (token !== state.token || state.activeTab !== "chat" || leadId !== state.activeLeadId) return;
+          if (mobileWorkspace.matches && document.getElementById("app-shell").dataset.mobileThread !== "true") return;
           const activeLead = state.leads.find(lead => lead.id === leadId);
-          if (activeLead && (activeLead.unread_count > 0 || activeLead.updated_at !== previousLead?.updated_at)) {
+          if (activeLead && (activeLead.unread_count > 0 || activeLead.updated_at !== previousLead?.updated_at ||
+              document.getElementById("chat-messages").dataset.leadId !== String(leadId))) {
             await refreshChatMessages(leadId);
           }
         } catch (e) {
