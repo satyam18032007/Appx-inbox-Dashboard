@@ -455,11 +455,11 @@
 .account-card { min-width:0; display:grid; gap:.9rem; padding:1.2rem; background:var(--workspace-surface,#fff); border:1px solid var(--workspace-border); border-radius:1rem; }
 .account-card[hidden], .account-columns[hidden], .account-page [hidden] { display:none; }
 .account-card label { display:grid; gap:.3rem; font-size:.85rem; }
-.account-card :is(input:not([type="checkbox"]),select) { width:100%; min-width:0; padding:.6rem; background:transparent; border:1px solid var(--workspace-border); border-radius:.55rem; }
+.account-card :is(input:not([type="checkbox"]),select,textarea) { width:100%; min-width:0; padding:.6rem; background:transparent; border:1px solid var(--workspace-border); border-radius:.55rem; }
 .account-card .account-check { display:flex; align-items:center; gap:.5rem; }
 .account-card ul { list-style:disc; padding-left:1.15rem; }
 .account-support { max-width:34rem; }
-.account-support a { text-align:center; }
+.account-support textarea { resize:vertical; }
 .account-price { font-size:1.8rem; font-weight:700; }
 .account-qr-frame { width:min(100%,20rem); background:white; border-radius:.65rem; }
 .account-qr { display:block; width:100%; height:auto; border-radius:inherit; }

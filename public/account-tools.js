@@ -3,6 +3,7 @@
   const profile = byId("account-profile-form");
   const password = byId("account-password-form");
   const payment = byId("account-payment-form");
+  const supportForm = byId("account-support-form");
   const supportLink = byId("account-support-link");
   const supportTopic = byId("account-support-topic");
   const checkout = byId("account-checkout");
@@ -10,13 +11,6 @@
   const upgradeStatus = byId("account-upgrade-status");
   const rupees = value => new Intl.NumberFormat("en-IN", {style:"currency",currency:"INR",maximumFractionDigits:0}).format(value);
   let generation = 0, selected = "", upgrade = null, supportUrl = "";
-
-  function supportDraft() {
-    if (!supportUrl) return;
-    const url = new URL(supportUrl);
-    url.searchParams.set("text", "Hi AppX Support, I need help with " + supportTopic.value + ".");
-    supportLink.href = url.href;
-  }
 
   function renderPlans() {
     const plans = upgrade?.plans || {};
@@ -77,7 +71,7 @@
     const status = byId(section === "profile" ? "profile-status" : "account-" + section + "-status");
     status.textContent = "Loading…";
     if (section === "profile") profile.hidden = password.hidden = true;
-    if (section === "support") { supportLink.hidden = true; supportLink.removeAttribute("href"); }
+    if (section === "support") { supportLink.hidden = true; supportUrl = ""; }
     if (section === "upgrade") { upgrade = null; options.replaceChildren(); checkout.hidden = true; }
     try {
       const result = await apiFetch("/api/auth?action=account_tools&section=" + section);
@@ -93,8 +87,7 @@
       } else if (section === "support") {
         supportUrl = result.support.whatsapp;
         supportLink.hidden = !supportUrl;
-        if (supportUrl) supportDraft();
-        else status.textContent = "WhatsApp support number has not been configured.";
+        if (!supportUrl) status.textContent = "WhatsApp support number has not been configured.";
       } else {
         if (!result.upgrade) throw new Error("Open your own workspace to view upgrade options.");
         upgrade = result.upgrade;
@@ -105,7 +98,27 @@
     }
   };
 
-  supportTopic.addEventListener("change", supportDraft);
+  supportForm.addEventListener("submit", event => {
+    event.preventDefault();
+    if (!supportUrl) return;
+    const {subject, description} = supportForm.elements;
+    for (const field of [subject, description]) {
+      if (!field.value.trim()) {
+        field.value = "";
+        field.reportValidity();
+        return;
+      }
+    }
+    const url = new URL(supportUrl);
+    url.searchParams.set("text", [
+      "Hi AppX Support,",
+      "",
+      "Category: " + supportTopic.value,
+      "Subject: " + subject.value.trim(),
+      "Description: " + description.value.trim(),
+    ].join("\n"));
+    window.open(url.href, "_blank", "noopener,noreferrer");
+  });
   byId("account-show-passwords").addEventListener("change", event => {
     for (const name of ["currentPassword","newPassword","confirmation"]) password.elements[name].type = event.target.checked ? "text" : "password";
   });

@@ -654,13 +654,15 @@
     </section>
     <section id="view-support" class="hidden account-page">
       <header><h1>Support</h1><p>Get help with your AppX workspace.</p></header>
-      <div class="account-card account-support">
+      <form id="account-support-form" class="account-card account-support">
         <h2>WhatsApp support</h2>
         <p>Choose what you need help with to prepare a message.</p>
         <label>Topic<select id="account-support-topic"><option>Meta API setup</option><option>Campaigns and delivery</option><option>AI Replies</option><option>Plans and payments</option><option>Something else</option></select></label>
-        <a id="account-support-link" class="ai-primary" target="_blank" rel="noopener noreferrer" hidden>Open WhatsApp support</a>
+        <label>Subject<input name="subject" required maxlength="120" placeholder="A short summary of the issue" /></label>
+        <label>Description<textarea name="description" required rows="4" maxlength="1000" placeholder="Tell us what happened"></textarea></label>
+        <button id="account-support-link" type="submit" class="ai-primary" hidden>Open WhatsApp support</button>
         <p id="account-support-status" role="status"></p>
-      </div>
+      </form>
     </section>
     <section id="view-upgrade" class="hidden account-page">
       <header><h1>Upgrade Plans</h1><p>Compare monthly and yearly access for your workspace.</p></header>
