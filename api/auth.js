@@ -1,7 +1,7 @@
 const { raiseTicket } = require("../lib/admin-records");
 const { accountInfo, supportInfo, upgradeInfo, submitPayment, httpsUrl } = require("../lib/account-tools");
 const crypto = require("crypto");
-const { getSupabase, hashPassword, verifyPassword, requireUser, getAuthToken, createSessionToken, sessionDigest, setSessionCookie, sameOrigin, sanitizeUser } = require("./_lib");
+const { getSupabase, hashPassword, verifyPassword, requireUser, getAuthToken, createSessionToken, sessionDigest, setSessionCookie, sameOrigin, sanitizeUser, accountAccessError } = require("./_lib");
 
 module.exports = async (req, res) => {
   try {
@@ -117,7 +117,7 @@ module.exports = async (req, res) => {
         return res.status(400).json({ error: "A valid email and a password of at least 6 characters are required." });
       }
       const verifyToken = `appx_${crypto.randomBytes(6).toString("hex")}`;
-      const { data: created, error: cErr } = await sb
+      const { error: cErr } = await sb
         .from("users")
         .insert({
           name: String(name).trim() || cleanEmail.split("@")[0],
@@ -125,11 +125,10 @@ module.exports = async (req, res) => {
           password_hash: hashPassword(String(password)),
           verify_token: verifyToken,
           graph_version: "v21.0",
+          account_access: "pending",
           beta_message_limit: 500,
           ai_business_profile: { provider_connection: { provider: "", model: "" } },
-        })
-        .select("*")
-        .single();
+        });
 
       if (cErr) {
         if (cErr.code === "23505") {
@@ -138,11 +137,7 @@ module.exports = async (req, res) => {
         throw cErr;
       }
 
-      const token = createSessionToken();
-      const { error: sessionError } = await sb.from("sessions").insert({ token: sessionDigest(token), user_id: created.id });
-      if (sessionError) throw sessionError;
-      setSessionCookie(res, token);
-      return res.status(201).json({ user: sanitizeUser(created) });
+      return res.status(201).json({ pendingApproval: true });
     }
 
     if (action === "login") {
@@ -155,9 +150,13 @@ module.exports = async (req, res) => {
       if (uErr || !user || !verifyPassword(String(password), user.password_hash)) {
         return res.status(401).json({ error: "Invalid email or password." });
       }
+      const accessError = accountAccessError(user);
+      if (accessError) return res.status(403).json({ error: accessError });
 
       const token = createSessionToken();
-      const { error: sessionError } = await sb.from("sessions").insert({ token: sessionDigest(token), user_id: user.id });
+      const { error: sessionError } = await sb.from("sessions").insert({
+        token: sessionDigest(token), user_id: user.id, access_version: user.access_version,
+      });
       if (sessionError) throw sessionError;
       setSessionCookie(res, token);
       return res.status(200).json({ user: sanitizeUser(user) });

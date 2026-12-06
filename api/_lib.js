@@ -63,6 +63,12 @@ function sameOrigin(req) {
 
 const BETA_EXPIRED_MESSAGE = "Your free beta has ended. You can still view your workspace, export your data and send feedback.";
 
+function accountAccessError(account) {
+  if (account.account_access === "pending") return "Your account is waiting for admin approval.";
+  if (account.account_access === "suspended") return "Your account is suspended. Contact ChalaDo support.";
+  return null;
+}
+
 function isBetaExpired(user, now = Date.now()) {
   const plan = subscription(user);
   if (plan) return Date.parse(plan.expires_at) <= now;
@@ -70,6 +76,10 @@ function isBetaExpired(user, now = Date.now()) {
 }
 
 function checkWorkspaceAccess(req, res, user, scope, {allowExpired = false} = {}) {
+  if (accountAccessError(user)) {
+    res.status(403).json({ error: "This workspace is unavailable." });
+    return null;
+  }
   if (!allowExpired && req.method !== "GET" && scope !== "beta_feedback" && isBetaExpired(user)) {
     res.status(403).json({ error: BETA_EXPIRED_MESSAGE, code: "BETA_EXPIRED" });
     return null;
@@ -89,7 +99,7 @@ async function requireUser(req, res, scope, options) {
     return null;
   }
   const sb = getSupabase();
-  const { data: session, error: sErr } = await sb.from("sessions").select("user_id").eq("token", sessionDigest(token))
+  const { data: session, error: sErr } = await sb.from("sessions").select("user_id,access_version").eq("token", sessionDigest(token))
     .gt("created_at", new Date(Date.now() - sessionLifetime(token) * 1000).toISOString()).maybeSingle();
   if (sErr) {
     res.status(503).json({ error: "Session check is temporarily unavailable. Please retry." });
@@ -106,6 +116,11 @@ async function requireUser(req, res, scope, options) {
   }
   if (!user) {
     res.status(401).json({ error: "User not found." });
+    return null;
+  }
+  if (accountAccessError(user) || user.access_version !== session.access_version) {
+    setSessionCookie(res);
+    res.status(401).json({ error: accountAccessError(user) || "Your access changed. Please sign in again." });
     return null;
   }
   const workspace = scope && req.headers["x-appx-workspace"];
@@ -880,6 +895,7 @@ module.exports = {
   setSessionCookie,
   sameOrigin,
   requireUser,
+  accountAccessError,
   isBetaExpired,
   BETA_EXPIRED_MESSAGE,
   sanitizeUser,

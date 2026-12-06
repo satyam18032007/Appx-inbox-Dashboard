@@ -1,6 +1,7 @@
 (() => {
   const el=id=>document.getElementById(id);
   const status=el("status"), login=el("login"), items=el("items");
+  const userFilters=el("user-filters");
   const money=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0});
   let kind="payments",offset=0,revision=0,more=false;
 
@@ -8,7 +9,11 @@
     revision++;
     login.hidden=signedIn;
     el("dashboard").hidden=el("logout").hidden=!signedIn;
-    if (!signedIn) items.replaceChildren();
+    if (!signedIn) {
+      items.replaceChildren();
+      userFilters.reset();
+      offset=0;
+    }
   }
 
   async function request(action,body,query={}) {
@@ -85,21 +90,50 @@
     return card;
   }
 
+  function userCard(item) {
+    const card=text("article","");
+    const access=item.account_access;
+    card.append(text("h2",item.name),text("p",item.email,"muted"),
+      text("p",access==="pending" ? "Pending approval" : access,"access-status"));
+    if (item.created_at) card.append(text("p","Registered "+new Date(item.created_at).toLocaleDateString(),"muted"));
+    const actions=text("div","","actions");
+    const change=(label,to,className)=>button(label,async()=>{
+      if (!confirm(label+" for "+item.email+"?")) return;
+      await request("user_access",{id:item.id,from:access,to});
+      if (kind==="users") await refresh();
+    },className);
+    if (access==="active") actions.append(change("Suspend access","suspended","reject"));
+    if (access==="suspended") actions.append(change("Restore access","active","primary"));
+    if (access==="pending") actions.append(change("Grant access","active","primary"),change("Deny access","suspended","reject"));
+    card.append(actions);
+    return card;
+  }
+
   async function refresh() {
     const current=++revision;
     const inbox=kind;
+    userFilters.hidden=inbox!=="users";
     status.textContent="Loading…";
     items.replaceChildren();
     el("next").disabled=el("previous").disabled=true;
     try {
-      const result=await request("inbox",undefined,{kind:inbox,offset});
+      const result=inbox==="users"
+        ? await request("users",undefined,{offset,...Object.fromEntries(new FormData(userFilters))})
+        : await request("inbox",undefined,{kind:inbox,offset});
       if (current!==revision) return;
+      if (inbox==="users" && !result.items.length && offset>0) {
+        offset=result.total ? Math.floor((result.total-1)/20)*20 : 0;
+        return refresh();
+      }
       more=result.more;
-      for (const item of result.items) items.append(inbox==="payments" ? paymentCard(item) : ticketCard(item));
+      const render={payments:paymentCard,support:ticketCard,users:userCard}[inbox];
+      for (const item of result.items) items.append(render(item));
       el("previous").disabled=offset===0;
       el("next").disabled=!more;
-      status.textContent=result.items.length ? "" : "No records on this page.";
-    } catch(error) { status.textContent=error.message; }
+      status.textContent=inbox==="users"
+        ? (result.total===0 ? "No matching users." : `Showing ${offset+1}–${offset+result.items.length} of ${result.total} users`)
+        : (result.items.length ? "" : "No records on this page.");
+    } catch(error) { if (current===revision || login.hidden===false) status.textContent=error.message; }
   }
 
   login.addEventListener("submit",async event=>{
@@ -124,6 +158,7 @@
     refresh();
   });
   el("refresh").onclick=refresh;
+  userFilters.onsubmit=event=>{event.preventDefault();offset=0;refresh();};
   el("previous").onclick=()=>{offset=Math.max(0,offset-20);refresh();};
   el("next").onclick=()=>{if(more){offset+=20;refresh();}};
   request("session").then(()=>{show(true);return refresh();}).catch(()=>{show(false);});

@@ -2878,6 +2878,17 @@
         const fd = Object.fromEntries(new FormData(e.currentTarget).entries());
         try {
           const data = await apiFetch(`/api/auth?action=${mode}`, { method: "POST", body: JSON.stringify(fd) });
+          if (data.pendingApproval) {
+            const destination = new URL(location.href);
+            destination.searchParams.delete("signup");
+            history.replaceState(null, "", destination);
+            submit.disabled = false;
+            document.querySelector('[data-auth-mode="login"]').click();
+            e.target.elements.password.value = "";
+            errEl.textContent = "Account created. You can sign in once a ChalaDo admin approves your access.";
+            errEl.classList.remove("hidden");
+            return;
+          }
           state.token = crypto.randomUUID(); state.user = data.user;
           if (signupRequested) {
             const destination = new URL(location.href);

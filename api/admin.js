@@ -1,10 +1,12 @@
-const {createHmac,randomBytes,timingSafeEqual}=require("node:crypto");
+const {createHmac,randomBytes,randomUUID,timingSafeEqual}=require("node:crypto");
 const {getSupabase,verifyPassword,sessionDigest}=require("./_lib");
 const records=require("../lib/admin-records");
 const portal=require("../lib/admin-page");
 const cookieName="__Host-appx_admin";
 const ttl=4*3600;
 const pageSize=20;
+const userFields="id,name,email,created_at,account_access";
+const accessStates=["pending","active","suspended"];
 
 function configured(req) {
   const origin=process.env.APPX_ADMIN_ORIGIN || "";
@@ -75,6 +77,35 @@ module.exports=async (req,res)=>{
     if (req.method==="GET" && action==="session") return res.json({signedIn:true});
 
     const sb=getSupabase();
+    if (req.method==="GET" && action==="users") {
+      const offset=Number(req.query.offset ?? 0);
+      const search=typeof req.query.search==="string" ? req.query.search.trim() : "";
+      const filter=req.query.status || "";
+      if (!Number.isSafeInteger(offset) || offset<0 || search.length>254 || (filter && !accessStates.includes(filter))) {
+        return res.status(400).json({error:"Invalid user filters."});
+      }
+      let query=sb.from("users").select(userFields,{count:"exact"})
+        .order("created_at",{ascending:false}).order("id").range(offset,offset+pageSize-1);
+      if (filter) query=query.eq("account_access",filter);
+      if (search) {
+        const pattern=JSON.stringify("%"+search.replace(/[\\%_*]/g,"\\$&")+"%");
+        query=query.or(`name.ilike.${pattern},email.ilike.${pattern}`);
+      }
+      const {data,error,count}=await query;
+      if (error) throw new Error("Could not load users.");
+      return res.json({items:data,total:count,more:offset+pageSize<count});
+    }
+    if (req.method==="POST" && action==="user_access") {
+      const {id,from,to}=req.body || {};
+      if (!records.uuid(id) || !accessStates.includes(from) || !["active","suspended"].includes(to) || from===to) {
+        return res.status(400).json({error:"Choose a valid account access change."});
+      }
+      const {data,error}=await sb.from("users").update({account_access:to,access_version:randomUUID()})
+        .eq("id",id).eq("account_access",from).select(userFields).maybeSingle();
+      if (error) throw new Error("Could not update account access.");
+      if (!data) return res.status(409).json({error:"This account changed. Refresh Users and try again."});
+      return res.json({user:data});
+    }
     if (req.method==="POST" && action==="review") {
       const {id,key,decision}=req.body || {};
       return res.json(await records.reviewPayment(sb,id,key,decision));
