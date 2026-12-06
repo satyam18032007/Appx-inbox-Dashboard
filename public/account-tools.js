@@ -58,6 +58,8 @@
     byId("account-qr-card").hidden = !canPay;
     payment.querySelector('button[type="submit"]').disabled = !canPay;
     const qr = byId("account-plan-qr");
+    const bundledQr = ["/appx-monthly-upi-699.jpg", "/appx-yearly-upi-6999.jpg"].includes(plan?.qr);
+    byId("account-plan-qr-frame").classList.toggle("account-qr-cropped", bundledQr);
     if (canPay) {
       qr.src = plan.qr;
       byId("account-checkout-price").textContent = "Pay " + rupees(plan.amount) + " via UPI";

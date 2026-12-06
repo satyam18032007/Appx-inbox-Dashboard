@@ -461,5 +461,9 @@
 .account-support { max-width:34rem; }
 .account-support a { text-align:center; }
 .account-price { font-size:1.8rem; font-weight:700; }
-.account-qr { max-width:100%; width:16rem; height:auto; background:white; border-radius:.65rem; }
+.account-qr-frame { width:min(100%,20rem); background:white; border-radius:.65rem; }
+.account-qr { display:block; width:100%; height:auto; border-radius:inherit; }
+/* The bundled images share an 832px square QR region at (160, 332), including its quiet zone. */
+.account-qr-cropped { position:relative; aspect-ratio:1; overflow:hidden; }
+.account-qr-cropped .account-qr { position:absolute; width:138.462%; max-width:none; left:-19.231%; top:-39.904%; border-radius:0; }
 @media(max-width:700px) { .account-columns { grid-template-columns:1fr; } }
