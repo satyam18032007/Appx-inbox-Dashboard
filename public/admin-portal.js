@@ -48,10 +48,26 @@
     return node;
   }
 
+  function paidPlanActions(plans, item) {
+    const actions=text("div","","actions");
+    for (const [key,plan] of Object.entries(plans)) {
+      const label=key==="yearly" ? "Yearly" : "Monthly";
+      const approve=button(`Approve ${label} · ${money.format(plan.amount)}`,async()=>{
+        if (!confirm(`Grant ${plan.days} days to ${item.email}? Confirm that ${money.format(item.amount)} with UTR ${item.utr} was credited to your bank account.`)) return;
+        await request("review",{id:item.id,key:item.key,decision:"approved",plan:key});
+        await refresh();
+      },"primary");
+      approve.disabled=item?.status!=="pending" || item.plan!==key || item.amount!==plan.amount;
+      actions.append(approve);
+    }
+    return actions;
+  }
+
   function paymentCard(item, showAccount=true) {
     const card=text("article","");
     if (showAccount) card.append(text("h2",item.name || "Workspace"),text("p",item.email,"muted"));
-    card.append(text("p",item.plan+" · "+(item.days ? item.days+" days · " : "")+money.format(item.amount)+" · "+item.status),
+    const submittedPlan=item.plans[item.plan];
+    card.append(text("p","Customer selected "+(item.plan==="yearly" ? "Yearly" : "Monthly")+" · "+(submittedPlan ? submittedPlan.days+" days · " : "")+money.format(item.amount)+" · "+item.status),
       text("p","UTR "+item.utr+" · "+new Date(item.submitted_at).toLocaleString(),"muted"));
     if (item.subscription) card.append(text("p","Plan expiry "+planDate.format(new Date(item.subscription.expires_at))+" IST","muted"));
     const actions=text("div","","actions");
@@ -65,17 +81,16 @@
       image.hidden=false;
     }));
     if (item.status==="pending") {
-      const review=decision=>async()=>{
-        const message=decision==="approved"
-          ? `Grant ${item.days} days to ${item.email}? Confirm that ${money.format(item.amount)} with UTR ${item.utr} was credited to your bank account.`
-          : "Reject this payment proof?";
-        if (!confirm(message)) return;
-        await request("review",{id:item.id,key:item.key,decision});
+      actions.append(button("Reject payment",async()=>{
+        if (!confirm("Reject this payment proof?")) return;
+        await request("review",{id:item.id,key:item.key,decision:"rejected"});
         await refresh();
-      };
-      actions.append(button("Grant plan approval",review("approved"),"primary"),button("Reject payment",review("rejected"),"reject"));
+      },"reject"));
     }
     card.append(actions,image);
+    if (item.status==="pending") {
+      card.append(text("p","Match the amount and UTR with your bank before approving.","muted"),paidPlanActions(item.plans,item));
+    }
     return card;
   }
 
@@ -121,6 +136,7 @@
       if (item.free_messages_remaining!=null) {
         card.append(text("p",item.free_messages_remaining+" free messages remaining","muted"));
       }
+      if (item.free_access_expires_at) card.append(text("p","Free access expiry "+planDate.format(new Date(item.free_access_expires_at))+" IST","muted"));
     }
     const actions=text("div","","actions");
     const change=(label,to,className)=>button(label,async()=>{
@@ -134,24 +150,34 @@
       if (item.subscription) actions.append(change("Grant access","active","primary"));
       actions.append(change("Deny access","suspended","reject"));
     }
-    if (!item.subscription) actions.append(button("Grant free access",async()=>{
-      if (!confirm(`Grant free access to ${item.email}? Their existing message usage will be preserved.`)) return;
-      const result=await request("grant_free_access",{id:item.id});
-      if (kind==="users") {
-        await refresh();
-        status.textContent=result.alreadyActive ? "Free access is already active." : "Free access granted.";
+    if (!item.subscription) {
+      const free=text("div","","actions");
+      free.hidden=true;
+      for (const [months,label] of [[1,"1 month (30 days)"],[6,"6 months (180 days)"]]) {
+        free.append(button(label,async()=>{
+          if (!confirm(`Set free access for ${item.email} to ${label} from today? Existing message usage is preserved.`)) return;
+          const result=await request("grant_free_access",{id:item.id,months});
+          if (kind==="users") {
+            await refresh();
+            status.textContent="Free access granted until "+planDate.format(new Date(result.expires_at))+" IST.";
+          }
+        },"primary"));
       }
-    },"primary"));
+      actions.append(button("Grant free access",()=>{free.hidden=!free.hidden;},"primary"));
+      card.append(actions,free);
+    } else card.append(actions);
     const payment=text("section","");
     payment.hidden=true;
     actions.append(button("Review payment & grant plan",async()=>{
       payment.replaceChildren();
       payment.hidden=true;
       const result=await request("user_payment",undefined,{id:item.id});
-      payment.append(result.payment ? paymentCard(result.payment,false) : text("p","No payment proof has been submitted.","muted"));
+      if (result.payment) payment.append(paymentCard(result.payment,false));
+      else payment.append(text("p","Waiting for payment proof. Approval opens after the customer submits a UTR and screenshot.","muted"),
+        paidPlanActions(result.plans));
       payment.hidden=false;
     }));
-    card.append(actions,payment);
+    card.append(payment);
     return card;
   }
 

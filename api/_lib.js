@@ -1,4 +1,4 @@
-const { subscription } = require("../lib/admin-records");
+const { subscription, freeAccessExpiry } = require("../lib/admin-records");
 const { publicBusiness, publicConnection, aiAvailable, generateWorkspaceText } = require("../lib/workspace-ai");
 const crypto = require("crypto");
 const { createClient } = require("@supabase/supabase-js");
@@ -72,6 +72,8 @@ function accountAccessError(account) {
 function isBetaExpired(user, now = Date.now()) {
   const plan = subscription(user);
   if (plan) return Date.parse(plan.expires_at) <= now;
+  const freeExpiry = freeAccessExpiry(user);
+  if (freeExpiry) return Date.parse(freeExpiry) <= now;
   return Boolean(user.beta_message_limit == null && user.beta_ends_at && Date.parse(user.beta_ends_at) <= now);
 }
 
@@ -150,7 +152,7 @@ async function requireUser(req, res, scope, options) {
 }
 
 function sanitizeUser(u) {
-  const { account, payment_review, subscription: storedPlan, admin_test_archived, ...preferences } = u.workspace_preferences || {};
+  const { account, payment_review, subscription: storedPlan, admin_test_archived, free_access_expires_at, ...preferences } = u.workspace_preferences || {};
   const quota = u.beta_message_limit == null ? null : {
     limit: u.beta_message_limit, used: u.beta_messages_used, pending: u.beta_messages_pending,
   };
@@ -159,6 +161,7 @@ function sanitizeUser(u) {
       id: u.id, name: u.name, email: u.member_name, team_role: u.team_role,
       meta_configured: Boolean(u.whatsapp_token && u.phone_number_id),
       beta_ends_at: u.beta_ends_at || null,
+      free_access_expires_at: freeAccessExpiry(u),
       media_limits: require("../lib/outbound-media").mediaLimits(u),
       beta_expired: isBetaExpired(u),
       beta_message_quota: quota,
@@ -171,6 +174,7 @@ function sanitizeUser(u) {
     name: u.name,
     email: u.email,
     beta_ends_at: u.beta_ends_at || null,
+    free_access_expires_at: freeAccessExpiry(u),
     media_limits: require("../lib/outbound-media").mediaLimits(u),
     beta_expired: isBetaExpired(u),
     beta_message_quota: quota,

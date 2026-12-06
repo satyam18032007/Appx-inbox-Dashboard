@@ -142,7 +142,9 @@
         byId("profile-plan-status").textContent = state.user.team_role ? ""
           : paid ? (paid.plan === "yearly" ? "Yearly" : "Monthly") + (paid.active ? " plan · Expires " : " plan · Expired ") + new Date(paid.expires_at).toLocaleDateString()
           : state.user.beta_expired ? "Free beta ended"
-          : quota ? `Free beta · ${Math.max(0,quota.limit - (quota.used || 0) - (quota.pending || 0))} of ${quota.limit} messages remaining` : "";
+          : quota ? `Free beta · ${Math.max(0,quota.limit - (quota.used || 0) - (quota.pending || 0))} of ${quota.limit} messages remaining`
+            + (state.user.free_access_expires_at ? " · Expires "+new Date(state.user.free_access_expires_at).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})+" IST" : "")
+            : "";
         profile.hidden = password.hidden = false;
       } else if (section === "support") {
         supportUrl = result.support.whatsapp;

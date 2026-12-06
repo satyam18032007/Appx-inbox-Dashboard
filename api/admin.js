@@ -45,7 +45,7 @@ const safeProof=({screenshot,image_type,...summary})=>summary;
 function paymentSummary(owner,proof) {
   if (!proof) return null;
   return {...safeProof(proof),id:owner.id,name:owner.name,email:owner.email,key:records.proofKey(proof),
-    status:records.paymentStatus(owner,proof),subscription:records.subscription(owner),days:records.plans[proof.plan]?.days};
+    status:records.paymentStatus(owner,proof),subscription:records.subscription(owner),plans:records.plans};
 }
 
 module.exports=async (req,res)=>{
@@ -106,34 +106,39 @@ module.exports=async (req,res)=>{
         contact_mobile:workspace_preferences?.account?.phone || "",
         connected_phone:connected_phone || "",
         subscription:records.subscription({workspace_preferences}),
+        free_access_expires_at:records.freeAccessExpiry({workspace_preferences}),
         free_messages_remaining:beta_message_limit == null ? null
           : Math.max(0,beta_message_limit-beta_messages_used-beta_messages_pending),
       }));
       return res.json({items,total:count,more:offset+pageSize<count});
     }
     if (req.method==="POST" && action==="grant_free_access") {
-      const {id}=req.body || {};
-      if (!records.uuid(id)) return res.status(400).json({error:"Choose a valid account."});
+      const {id,months}=req.body || {};
+      if (!records.uuid(id) || ![1,6].includes(months)) return res.status(400).json({error:"Choose an account and either 1 month or 6 months."});
       const {data:owner,error:readError}=await sb.from("users").select("account_access,beta_message_limit,workspace_preferences")
         .eq("id",id).not("workspace_preferences","cs",archivedTest).maybeSingle();
       if (readError) throw new Error("Could not load the account.");
       if (!owner) return res.status(404).json({error:"Account not found."});
       if (records.subscription(owner)) return res.status(409).json({error:"This account has a paid-plan record. Review its plan in Payments."});
-      if (owner.account_access==="active" && owner.beta_message_limit!=null) return res.json({alreadyActive:true});
-      const updates={account_access:"active",beta_message_limit:owner.beta_message_limit ?? 500};
+      const expiresAt=new Date(Date.now()+records.freeAccessDays[months]*86400000).toISOString();
+      const updates={
+        account_access:"active",
+        beta_message_limit:owner.beta_message_limit ?? 500,
+        workspace_preferences:{...owner.workspace_preferences,free_access_expires_at:expiresAt},
+      };
       if (owner.account_access!=="active") updates.access_version=randomUUID();
       const {data,error}=await sb.from("users").update(updates).eq("id",id)
         .eq("account_access",owner.account_access).eq("workspace_preferences",JSON.stringify(owner.workspace_preferences))
         .select("id").maybeSingle();
       if (error) throw new Error("Could not grant free access.");
       if (!data) return res.status(409).json({error:"This account changed. Refresh Users and try again."});
-      return res.json({alreadyActive:false});
+      return res.json({expires_at:expiresAt});
     }
     if (req.method==="GET" && action==="user_payment" && records.uuid(req.query.id)) {
       const [owner,bucket]=await Promise.all([records.ownerRecord(sb,req.query.id),records.privateBucket(sb)]);
       if (!owner) return res.status(404).json({error:"Account not found."});
       const proof=await records.readRecord(bucket,records.paymentPath(owner.id));
-      return res.json({payment:paymentSummary(owner,proof)});
+      return res.json({payment:paymentSummary(owner,proof),plans:records.plans});
     }
     if (req.method==="POST" && action==="user_access") {
       const {id,from,to}=req.body || {};
@@ -148,8 +153,8 @@ module.exports=async (req,res)=>{
       return res.json({user:data});
     }
     if (req.method==="POST" && action==="review") {
-      const {id,key,decision}=req.body || {};
-      return res.json(await records.reviewPayment(sb,id,key,decision));
+      const {id,key,decision,plan}=req.body || {};
+      return res.json(await records.reviewPayment(sb,id,key,decision,plan));
     }
     const bucket=await records.privateBucket(sb);
     if (req.method==="GET" && action==="inbox") {
