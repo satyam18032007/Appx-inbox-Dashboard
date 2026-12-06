@@ -51,8 +51,7 @@
   function paidPlanActions(plans, item) {
     const actions=text("div","","actions");
     for (const [key,plan] of Object.entries(plans)) {
-      const label=key==="yearly" ? "Yearly" : "Monthly";
-      const approve=button(`Approve ${label} · ${money.format(plan.amount)}`,async()=>{
+      const approve=button(`Approve ${plan.label} · ${money.format(plan.amount)}`,async()=>{
         if (!confirm(`Grant ${plan.days} days to ${item.email}? Confirm that ${money.format(item.amount)} with UTR ${item.utr} was credited to your bank account.`)) return;
         await request("review",{id:item.id,key:item.key,decision:"approved",plan:key});
         await refresh();
@@ -67,7 +66,7 @@
     const card=text("article","");
     if (showAccount) card.append(text("h2",item.name || "Workspace"),text("p",item.email,"muted"));
     const submittedPlan=item.plans[item.plan];
-    card.append(text("p","Customer selected "+(item.plan==="yearly" ? "Yearly" : "Monthly")+" · "+(submittedPlan ? submittedPlan.days+" days · " : "")+money.format(item.amount)+" · "+item.status),
+    card.append(text("p","Customer selected "+(submittedPlan ? submittedPlan.label+" · "+submittedPlan.days+" days · " : "Unknown plan · ")+money.format(item.amount)+" · "+item.status),
       text("p","UTR "+item.utr+" · "+new Date(item.submitted_at).toLocaleString(),"muted"));
     if (item.subscription) card.append(text("p","Plan expiry "+planDate.format(new Date(item.subscription.expires_at))+" IST","muted"));
     const actions=text("div","","actions");
@@ -108,7 +107,7 @@
     return card;
   }
 
-  function userCard(item) {
+  function userCard(item,plans) {
     const card=text("article","");
     const access=item.account_access;
     card.append(text("h2",item.name),text("p",item.email,"muted"),
@@ -153,10 +152,11 @@
     if (!item.subscription) {
       const free=text("div","","actions");
       free.hidden=true;
-      for (const [months,label] of [[1,"1 month (30 days)"],[6,"6 months (180 days)"]]) {
+      for (const [key,plan] of Object.entries(plans)) {
+        const label=`${plan.duration} (${plan.days} days)`;
         free.append(button(label,async()=>{
           if (!confirm(`Set free access for ${item.email} to ${label} from today? Existing message usage is preserved.`)) return;
-          const result=await request("grant_free_access",{id:item.id,months});
+          const result=await request("grant_free_access",{id:item.id,plan:key});
           if (kind==="users") {
             await refresh();
             status.textContent="Free access granted until "+planDate.format(new Date(result.expires_at))+" IST.";
@@ -199,7 +199,7 @@
       }
       more=result.more;
       const render={payments:paymentCard,support:ticketCard,users:userCard}[inbox];
-      for (const item of result.items) items.append(render(item));
+      for (const item of result.items) items.append(inbox==="users" ? render(item,result.plans) : render(item));
       el("previous").disabled=offset===0;
       el("next").disabled=!more;
       status.textContent=inbox==="users"

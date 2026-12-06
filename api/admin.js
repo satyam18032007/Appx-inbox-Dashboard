@@ -110,17 +110,19 @@ module.exports=async (req,res)=>{
         free_messages_remaining:beta_message_limit == null ? null
           : Math.max(0,beta_message_limit-beta_messages_used-beta_messages_pending),
       }));
-      return res.json({items,total:count,more:offset+pageSize<count});
+      return res.json({items,total:count,more:offset+pageSize<count,plans:records.plans});
     }
     if (req.method==="POST" && action==="grant_free_access") {
-      const {id,months}=req.body || {};
-      if (!records.uuid(id) || ![1,6].includes(months)) return res.status(400).json({error:"Choose an account and either 1 month or 6 months."});
+      const {id,plan}=req.body || {};
+      if (!records.uuid(id) || typeof plan!=="string" || !Object.hasOwn(records.plans,plan)) {
+        return res.status(400).json({error:"Choose an account and either 1 month or 1 year."});
+      }
       const {data:owner,error:readError}=await sb.from("users").select("account_access,beta_message_limit,workspace_preferences")
         .eq("id",id).not("workspace_preferences","cs",archivedTest).maybeSingle();
       if (readError) throw new Error("Could not load the account.");
       if (!owner) return res.status(404).json({error:"Account not found."});
       if (records.subscription(owner)) return res.status(409).json({error:"This account has a paid-plan record. Review its plan in Payments."});
-      const expiresAt=new Date(Date.now()+records.freeAccessDays[months]*86400000).toISOString();
+      const expiresAt=new Date(Date.now()+records.plans[plan].days*86400000).toISOString();
       const updates={
         account_access:"active",
         beta_message_limit:owner.beta_message_limit ?? 500,
