@@ -49,7 +49,7 @@ module.exports=async (req,res)=>{
     res.setHeader("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
     res.setHeader("Content-Type","text/html; charset=utf-8");
     return res.send(config.ready ? portal :
-      '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AppX Admin</title><main><h1>AppX Admin</h1><p>Admin sign-in has not been configured.</p></main></html>');
+      '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ChalaDo Admin</title><main><h1>ChalaDo Admin</h1><p>Admin sign-in has not been configured.</p></main></html>');
   }
   if (!config.ready) return res.status(503).json({error:"Admin sign-in has not been configured."});
   if (req.method==="POST" && req.headers.origin!==config.origin) return res.status(403).json({error:"Invalid origin."});

@@ -1,7 +1,7 @@
 {
-  "name": "appx-inbox-vercel",
+  "name": "chalado-crm",
   "version": "1.0.0",
-  "description": "Multi-user AppX WhatsApp Marketing & Lead CRM for Vercel + Supabase + Meta Cloud API",
+  "description": "Multi-user ChalaDo WhatsApp Marketing & Lead CRM for Vercel + Supabase + Meta Cloud API",
   "private": true,
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

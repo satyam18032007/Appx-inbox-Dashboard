@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
-  <title>AppX Inbox — WhatsApp AI CRM</title>
+  <title>ChalaDo — WhatsApp AI CRM</title>
   <script>
     document.documentElement.dataset.workspaceTheme = "light";
     try {
@@ -46,9 +46,9 @@
   <div id="auth-screen" class="fixed inset-0 z-50 bg-slate-100 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
       <div class="appx-topbar px-6 py-5 flex items-center gap-3 text-white">
-        <div class="w-9 h-9 rounded-lg bg-violet-300 text-[#1e1736] font-bold flex items-center justify-center text-sm">Ax</div>
+        <div class="w-9 h-9 rounded-lg bg-violet-300 text-[#1e1736] font-bold flex items-center justify-center text-sm">CD</div>
         <div>
-          <div class="font-semibold text-base leading-tight">AppX Inbox</div>
+          <div class="font-semibold text-base leading-tight">ChalaDo</div>
           <div class="text-xs text-violet-200">WhatsApp AI Sales Agent • CRM</div>
         </div>
       </div>
@@ -90,9 +90,9 @@
     <button id="sidebar-scrim" type="button" aria-label="Close menu" tabindex="-1"></button>
     <aside id="workspace-sidebar" aria-label="Workspace menu">
       <div class="workspace-brand">
-        <div id="workspace-logo" class="workspace-logo" aria-hidden="true">Ax</div>
+        <div id="workspace-logo" class="workspace-logo" aria-hidden="true">CD</div>
         <div class="min-w-0">
-          <span id="workspace-name" class="block truncate font-semibold">AppX Inbox</span>
+          <span id="workspace-name" class="block truncate font-semibold">ChalaDo</span>
           <span class="block text-xs text-slate-400">WhatsApp workspace</span>
         </div>
       </div>
@@ -653,9 +653,9 @@
       </div>
     </section>
     <section id="view-support" class="hidden account-page">
-      <header><h1>Support</h1><p>Get help with your AppX workspace.</p></header>
+      <header><h1>Support</h1><p>Get help with your ChalaDo workspace.</p></header>
       <form id="account-support-form" class="account-card account-support">
-        <h2>Contact AppX Support</h2>
+        <h2>Contact ChalaDo Support</h2>
         <p>Send a support request with the details of your issue.</p>
         <label>Topic<select id="account-support-topic"><option>Meta API setup</option><option>Campaigns and delivery</option><option>AI Replies</option><option>Plans and payments</option><option>Something else</option></select></label>
         <label>Subject<input name="subject" required maxlength="120" placeholder="A short summary of the issue" /></label>
@@ -770,7 +770,7 @@
     </section>
       </main>
       <footer class="workspace-footer">
-        <span>AppX Inbox</span>
+        <span>ChalaDo</span>
         <div id="beta-banner" class="hidden flex flex-wrap items-center gap-x-3 gap-y-1">
           <span id="beta-status"></span>
           <button id="btn-beta-feedback" type="button">Send feedback</button>
@@ -861,7 +861,7 @@
       <div class="flex items-center justify-between"><h3 id="bulk-dialog-title" class="font-semibold text-slate-900">Import Bulk Campaign CSV</h3><button data-close-modal="modal-bulk-import" aria-label="Close campaigns" class="text-slate-400 hover:text-slate-600 text-lg">&times;</button></div>
       <p id="bulk-dialog-intro" class="text-xs text-slate-500">Load your sheet, map the phone column and review recipients.</p>
       <form id="form-bulk-import" class="space-y-3 text-xs">
-        <div><label for="bulk-campaign-label" class="block font-medium text-slate-700 mb-1">Campaign Label</label><input id="bulk-campaign-label" name="campaign_name" value="appx (Marketing)" maxlength="100" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /><p class="mt-1 text-slate-500">Use a label such as Diwali Bonus for a separate report. The default label is regular outreach.</p></div>
+        <div><label for="bulk-campaign-label" class="block font-medium text-slate-700 mb-1">Campaign Label</label><input id="bulk-campaign-label" name="campaign_name" placeholder="Regular outreach" maxlength="100" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /><p class="mt-1 text-slate-500">Use a label such as Diwali Bonus for a separate report. The default label is regular outreach.</p></div>
         <p id="bulk-workflow-label" class="hidden rounded-lg border border-indigo-200 bg-indigo-50 p-2 font-medium text-indigo-800"></p>
         <label class="block space-y-1">
           <span class="font-medium text-slate-700">Recipients</span>
@@ -891,7 +891,7 @@
           </label>
           <label data-coaching-only class="flex items-start gap-2">
             <input type="checkbox" name="coaching_follow_up" checked class="mt-0.5 rounded border-slate-300" />
-            <span>On YES or Interested, send AppX features and ask what they teach. The AI agent can then send a matching brochure and flag demo requests.</span>
+            <span>On YES or Interested, send ChalaDo features and ask what they teach. The AI agent can then send a matching brochure and flag demo requests.</span>
           </label>
           <div class="flex items-center gap-2">
             <select id="bulk-template-select" class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
@@ -958,10 +958,10 @@
       <form id="form-create-template" class="space-y-3 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="font-semibold text-slate-900">Apply for a New WhatsApp Template</div>
-          <button id="btn-load-coaching-template" type="button" class="rounded-lg border border-indigo-300 bg-white px-3 py-1.5 font-medium text-indigo-700">Use AppX coaching draft</button>
+          <button id="btn-load-coaching-template" type="button" class="rounded-lg border border-indigo-300 bg-white px-3 py-1.5 font-medium text-indigo-700">Use ChalaDo coaching draft</button>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <input name="name" required placeholder="Template name (e.g. appx_offer_1)" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
+          <input name="name" required placeholder="Template name (e.g. chalado_offer_1)" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
           <select name="category" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white">
             <option value="MARKETING">MARKETING</option>
             <option value="UTILITY">UTILITY</option>
@@ -972,7 +972,7 @@
             <option value="hi">Hindi (hi)</option>
           </select>
         </div>
-        <textarea name="body_text" required rows="3" placeholder="Message body (e.g. Namaste {{1}}! AppX ke saath {{2}} ka khud ka branded Android + iOS app launch karein. Free demo ke liye reply karein.)" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"></textarea>
+        <textarea name="body_text" required rows="3" placeholder="Message body (e.g. Namaste {{1}}! ChalaDo ke saath {{2}} ka khud ka branded Android + iOS app launch karein. Free demo ke liye reply karein.)" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white"></textarea>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <input name="sample_values" placeholder="Sample values for {{1}}, {{2}} (e.g. Rahul, Sharma Classes)" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
           <input name="quick_replies" placeholder="Quick reply buttons (e.g. Interested, Book Demo)" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white" />
@@ -1071,7 +1071,7 @@
       return result + escapeHtml(value.slice(cursor));
     }
     function fmtTime(iso) { if (!iso) return ""; const d = new Date(iso); return isNaN(d.getTime()) ? String(iso) : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
-    function avatarDigits(phone) { const d = String(phone || "").replace(/\D/g, ""); return d.slice(-2) || "AX"; }
+    function avatarDigits(phone) { const d = String(phone || "").replace(/\D/g, ""); return d.slice(-2) || "CD"; }
     function avatarColor(id) { return AVATAR_COLORS[Number(id || 0) % AVATAR_COLORS.length]; }
 
     const inviteCode = new URLSearchParams(location.hash.slice(1)).get("invite");
@@ -1376,7 +1376,8 @@
         ? "Business details are saved. Edit your answers when products, offers or policies change."
         : "Answer a few questions to set up your AI assistant.";
       const preferences = state.user.workspace_preferences || {};
-      const workspaceName = preferences.name || state.user.name || "AppX Inbox";
+      const savedName = preferences.name || state.user.name;
+      const workspaceName = !savedName || /^appx(?: inbox)?$/i.test(savedName.trim()) ? "ChalaDo" : savedName;
       const nameLabel = document.getElementById("workspace-name");
       nameLabel.textContent = workspaceName;
       nameLabel.title = workspaceName;
@@ -1396,7 +1397,7 @@
         image.src = preferences.logo;
         logo.replaceChildren(image);
       } else {
-        logo.textContent = workspaceName === "AppX Inbox" ? "Ax" : Array.from(workspaceName).slice(0, 2).join("").toUpperCase();
+        logo.textContent = workspaceName === "ChalaDo" ? "CD" : Array.from(workspaceName).slice(0, 2).join("").toUpperCase();
       }
       const beta = state.user.beta_ends_at;
       const coachingOnly = document.querySelectorAll("[data-coaching-only]");
@@ -1409,13 +1410,13 @@
       document.getElementById("ai-prompt").placeholder = beta
         ? "Describe your business, confirmed offers, common questions and when your team should take over."
         : "Click a preset above or use AI Suggest Script.";
-      document.getElementById("ai-test-message").placeholder = beta ? "e.g. Can you send me your catalog?" : "e.g. AppX kaise kaam karta hai?";
+      document.getElementById("ai-test-message").placeholder = beta ? "e.g. Can you send me your catalog?" : "e.g. ChalaDo kaise kaam karta hai?";
       if (beta) {
         const date = new Date(beta);
-        document.getElementById("beta-status").textContent = state.user.beta_message_quota ? "Free beta · No AppX charges"
+        document.getElementById("beta-status").textContent = state.user.beta_message_quota ? "Free beta · No ChalaDo charges"
           : state.user.beta_expired
           ? "Free beta ended. Your data and feedback are still available."
-          : `Free beta · Ends ${date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} · No AppX charges`;
+          : `Free beta · Ends ${date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} · No ChalaDo charges`;
       }
       document.getElementById("setup-webhook-url").value = `${window.location.origin}${state.user.webhook_path}`;
       document.getElementById("setup-verify-token").value = state.user.verify_token;
@@ -2903,8 +2904,8 @@
       document.getElementById("btn-load-coaching-template").addEventListener("click", e => {
         const form = e.currentTarget.form;
         const body = form.elements.body_text;
-        if (body.value.trim() && !confirm("Replace the current draft with the AppX coaching draft?")) return;
-        form.elements.name.value = "appx_coaching_intro_v1";
+        if (body.value.trim() && !confirm("Replace the current draft with the ChalaDo coaching draft?")) return;
+        form.elements.name.value = "chalado_coaching_intro_v1";
         form.elements.category.value = "MARKETING";
         form.elements.language.value = "en";
         form.elements.sample_values.value = "Sir/Ma'am, your coaching business";
@@ -2924,7 +2925,7 @@ Scale your online coaching business with your own branded App & Website for {{2}
 This communication is shared based on the details available in our records.
 
 Regards,
-*APPX Team*`;
+*ChalaDo Team*`;
         body.focus();
       });
       document.getElementById("form-create-template").addEventListener("submit", async e => {
@@ -3261,7 +3262,7 @@ Regards,
           const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
           const link = document.createElement("a");
           link.href = url;
-          link.download = `appx-failed-${date}.csv`;
+          link.download = `chalado-failed-${date}.csv`;
           link.click();
           setTimeout(() => URL.revokeObjectURL(url), 1000);
         } catch (error) { showToast(error.message); }
@@ -3301,7 +3302,7 @@ Regards,
         try {
           const { campaigns } = await apiFetch("/api/leads?action=scheduled");
           scheduledRows.innerHTML = campaigns.map(job => `<div class="flex items-center justify-between gap-2 border-b pb-1">
-            <span>${escapeHtml(job.campaign_name)} · ${escapeHtml(new Date(job.scheduled_at).toLocaleString())}
+            <span>${escapeHtml(/^appx \(marketing\)$/i.test(job.campaign_name) ? "Regular outreach" : job.campaign_name)} · ${escapeHtml(new Date(job.scheduled_at).toLocaleString())}
               · ${escapeHtml(job.status.replaceAll("_", " "))}${job.result?.sent != null ? ` · Sent ${Number(job.result.sent)}` : ""}
               ${job.result?.failed ? ` · Failed ${Number(job.result.failed)}` : ""}
               ${job.result?.error ? ` · ${escapeHtml(job.result.error)}` : ""}
@@ -3508,7 +3509,7 @@ Regards,
       // AI Settings & Category Asset Kits
       
       const AI_PRESETS = {
-        educator: "Ask politely, using English by default and Roman Hindi for Hindi or Hinglish customers: 1) Which subject/exam do you teach (Physics, Chemistry, Maths, NEET/JEE)? 2) Do you have a YouTube/WhatsApp/Facebook channel and how many students? 3) Do you also want our team to handle your social media along with your branded AppX app? Only ask what the chat has not already answered. Share a relevant kit when it helps.",
+        educator: "Ask politely, using English by default and Roman Hindi for Hindi or Hinglish customers: 1) Which subject/exam do you teach (Physics, Chemistry, Maths, NEET/JEE)? 2) Do you have a YouTube/WhatsApp/Facebook channel and how many students? 3) Do you also want our team to handle your social media along with your branded ChalaDo app? Only ask what the chat has not already answered. Share a relevant kit when it helps.",
         upsc: "Ask politely, using English by default and Roman Hindi for Hindi or Hinglish customers: 1) Are you teaching UPSC, GPSC, or State PCS? 2) Do you need test-series, live classes, and PDF notes in your branded app? 3) Would you like social media growth handling too? Then share the UPSC/GPSC brochure & voucher and ask for a demo slot.",
         creator: "Ask politely, using English by default and Roman Hindi for Hindi or Hinglish customers: 1) What niche/skill do you teach? 2) How many followers do you have on Instagram/YouTube? 3) Do you want a complete branded app + social media marketing package? Then send the creator kit and ask for a demo time."
       };
@@ -3524,7 +3525,7 @@ Regards,
         try {
           const draft = aiDraft;
           const script = document.getElementById("ai-prompt").value;
-          const goal = script.trim() || (state.user.beta_ends_at ? "" : "AppX branded app and social media marketing for Indian educators");
+          const goal = script.trim() || (state.user.beta_ends_at ? "" : "ChalaDo branded app and social media marketing for Indian educators");
           const res = await apiFetch("/api/ai?action=suggest", { method: "POST", body: JSON.stringify({ goal }) });
           if (draft !== aiDraft || !state.user || document.getElementById("ai-prompt").value !== script) return;
           updateAiDraft(res.suggested_prompt);

@@ -1,4 +1,4 @@
-# AppX Inbox (Vercel + Supabase + Meta WhatsApp Cloud API)
+# ChalaDo (Vercel + Supabase + Meta WhatsApp Cloud API)
 
 100% real, multi-user **WhatsApp Marketing & Lead CRM** with **zero static/fake data** — built specifically for **Vercel** hosting so you can share one live URL with anyone.
 
@@ -21,7 +21,7 @@ No MCP is required. You only need **2 free connections**:
 
 **Updating an existing deployment?** Run the updated `supabase_schema.sql` in the linked Supabase project before redeploying.
 
-Apply `free_beta_schema.sql` after the base schema, followed by `beta_message_quota_schema.sql`. The beta gives each beta workspace an allowance of 500 outgoing messages and counts messages accepted by Meta. AppX reserves a slot before sending and releases it on a definitive rejection. An unconfirmed request holds a slot. Existing non-beta workspaces retain their plan. Product operators can review feedback in the Supabase `beta_feedback` table.
+Apply `free_beta_schema.sql` after the base schema, followed by `beta_message_quota_schema.sql`. The beta gives each beta workspace an allowance of 500 outgoing messages and counts messages accepted by Meta. ChalaDo reserves a slot before sending and releases it on a definitive rejection. An unconfirmed request holds a slot. Existing non-beta workspaces retain their plan. Product operators can review feedback in the Supabase `beta_feedback` table.
 
 Apply `workspace_preferences_schema.sql` before deploying so existing workspace preferences and account contact details can be read.
 
@@ -31,19 +31,19 @@ Apply `automation_schema.sql` before deploying **Automations**. Owners can descr
 
 Apply `inbox_ai_schema.sql` for Inbox AI drafts, reply language and conversation limits, plus first-message and contact-tag workflow rules. Workspace owners and operators can draft a reply or pause and resume AI from the conversation.
 
-Apply `campaign_analytics_schema.sql` before deploying campaign reports. Bulk sends with the same campaign label share a report. The default AppX marketing label is regular outreach. Older contact labels appear in the sidebar with limited history because historical messages lack campaign attribution.
+Apply `campaign_analytics_schema.sql` before deploying campaign reports. Bulk sends with the same campaign label share a report. The default ChalaDo marketing label is regular outreach. Older contact labels appear in the sidebar with limited history because historical messages lack campaign attribution.
 Apply `campaign_inbox_schema.sql` after it for campaign-scoped Inbox filters.
 Apply `campaign_workflow_schema.sql` before deploying campaign workflow cards. Activate a flow, then use it in a campaign to link the opening template's replies. Team handoffs appear in Inbox and can also send the configured carrier SMS alert.
 
 The product landing page is at `/` and the workspace is at `/app`. From **Automations**, owners can draft a WhatsApp reply-button menu, test each choice, and activate the approved version. Button replies are scoped to the active workflow version and the original conversation.
 
 ## Step 2: Deploy to Vercel (2 Minutes, One-Time)
-1. Upload this folder (`appx_inbox_vercel`) to a new GitHub repository.
+1. Upload this folder (`chalado`) to a new GitHub repository.
 2. Go to **https://vercel.com** → **Add New → Project** → Import your GitHub repo.
 3. Under **Environment Variables**, add the 2 keys from Step 1:
    - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
-4. Click **Deploy**. You will get a live link like `https://appx-inbox.vercel.app`.
+4. Click **Deploy**. You will get a live link like `https://chalado-inbox.vercel.app`.
 
 ---
 
@@ -53,10 +53,10 @@ Share your Vercel link with anyone! They just do this:
 2. The app automatically opens the **3-Step WhatsApp Setup** popup showing their **personal Webhook URL** (`https://your-app.vercel.app/webhook/<their-user-id>`) and **Verify Token**.
 3. In **https://developers.facebook.com** → Your App → **WhatsApp → Configuration → Webhook → Edit**:
    - Paste the **Webhook URL** and **Verify Token** → Click **Verify and Save** → Subscribe to **`messages`**.
-4. Copy the **Access Token**, **Phone Number ID**, and **WhatsApp Business Account ID** from Meta. Copy the **App Secret** from the Meta app's settings. Enter them in AppX and click **Save & Verify Connection**.
+4. Copy the **Access Token**, **Phone Number ID**, and **WhatsApp Business Account ID** from Meta. Copy the **App Secret** from the Meta app's settings. Enter them in ChalaDo and click **Save & Verify Connection**.
 5. Try a message to an authorized test recipient, then reply from that recipient's WhatsApp. Check that the reply and delivery status appear in Inbox.
 
-The beta does not require an AppX payment method. Meta can charge for messages according to the tester's WhatsApp setup and usage.
+The beta does not require an ChalaDo payment method. Meta can charge for messages according to the tester's WhatsApp setup and usage.
 
 Done! Now:
 - Incoming WhatsApp replies auto-appear in **Inbox** (auto-tagged `Interested`, `Free text`, `Not interested`, `Opted out`).
@@ -65,7 +65,7 @@ Done! Now:
 - **Dashboard** tracks Demos Booked/Done, Follow-ups, and App Sold, and **Download Excel (.xlsx)** exports a real formatted workbook anytime.
 
 ## Shared Gemini Setup
-Set `GEMINI_API_KEY` in Vercel production environment variables and redeploy. AppX uses the server-side key for every signed-in account. Users can test AI and generate scripts immediately. Each account can enable WhatsApp auto-replies when ready.
+Set `GEMINI_API_KEY` in Vercel production environment variables and redeploy. ChalaDo uses the server-side key for every signed-in account. Users can test AI and generate scripts immediately. Each account can enable WhatsApp auto-replies when ready.
 
 ## Team Access
 
@@ -79,7 +79,7 @@ Run the updated supabase_schema.sql before deploying. New sessions last up to 30
 
 ## Outbound media
 
-AppX stores one private copy per workspace and file hash for local PDF and image attachments. WhatsApp media IDs are reused per connected sender for up to 25 days. Campaign jobs store a reference. Temporary voice uploads are removed after use.
+ChalaDo stores one private copy per workspace and file hash for local PDF and image attachments. WhatsApp media IDs are reused per connected sender for up to 25 days. Campaign jobs store a reference. Temporary voice uploads are removed after use.
 
 Set the server-only environment variables APPX_MONTHLY_WORKSPACES and APPX_YEARLY_WORKSPACES to comma-separated workspace IDs to assign media allowances before billing integration is available. Monthly allows PDF 10 MB and image 3 MB. Yearly allows PDF 25 MB and image 5 MB. Existing unassigned workspaces have PDF 20 MB and image 3 MB. The shared WhatsApp voice limit is 16 MB. The private appx-outbound-media bucket is created on first upload.
 
@@ -89,10 +89,10 @@ Owners connect a Gemini or OpenAI API key in AI Replies, load available text mod
 
 ## Account tools and manual payment proofs
 
-Set APPX_SUPPORT_WHATSAPP to the AppX support number in international format. Checkout uses separate bundled UPI QRs for Monthly (₹699) and Yearly (₹6,999). APPX_MONTHLY_UPI_QR_URL can override the monthly image. A payment submission requires a 12-digit reference and a JPEG or PNG screenshot. The server creates a private appx-private-payment-proofs bucket and saves a single pending record per workspace. The pending record does not activate the plan. Owner review and plan activation are separate work.
+Set APPX_SUPPORT_WHATSAPP to the ChalaDo support number in international format. Checkout uses separate bundled UPI QRs for Monthly (₹699) and Yearly (₹6,999). APPX_MONTHLY_UPI_QR_URL can override the monthly image. A payment submission requires a 12-digit reference and a JPEG or PNG screenshot. The server creates a private appx-private-payment-proofs bucket and saves a single pending record per workspace. The pending record does not activate the plan. Owner review and plan activation are separate work.
 
 ## Private admin portal
 
-Deploy the same code to a separate HTTPS hostname and use the same Supabase URL and service-role secret. Configure APPX_ADMIN_ORIGIN (the exact HTTPS origin without a trailing slash), APPX_ADMIN_EMAIL (one admin address), and APPX_ADMIN_PASSWORD_HASH on that deployment only. Open /admin on that hostname. The public AppX deployment responds with 404 for admin requests when those values are unset, and its sidebar has no admin link. Create the password hash with the repository's hashPassword helper in api/_lib.js and enter only the hash in the hosting environment. Do not paste the password into chat, commit it, or reuse an AppX customer password.
+Deploy the same code to a separate HTTPS hostname and use the same Supabase URL and service-role secret. Configure APPX_ADMIN_ORIGIN (the exact HTTPS origin without a trailing slash), APPX_ADMIN_EMAIL (one admin address), and APPX_ADMIN_PASSWORD_HASH on that deployment only. Open /admin on that hostname. The public ChalaDo deployment responds with 404 for admin requests when those values are unset, and its sidebar has no admin link. Create the password hash with the repository's hashPassword helper in api/_lib.js and enter only the hash in the hosting environment. Do not paste the password into chat, commit it, or reuse an ChalaDo customer password.
 
 The portal reads existing payment submissions from the private payment-proof bucket. Verify actual settlement and UTR before approval. The selected monthly or yearly plan grants 30 or 365 days respectively and applies its attachment limits. Approvals remove the workspace's trial send cap while its subscription is active. If a paid period is already active, the approved duration is added after its expiry. Customer support requests created with Submit support request appear in the Support requests inbox, where the admin can mark them resolved or reopen them.

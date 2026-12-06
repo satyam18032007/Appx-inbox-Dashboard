@@ -79,7 +79,7 @@ industryBar.addEventListener("click", event => {
     heading.scope = "row";
     heading.textContent = workflow;
     row.append(heading);
-    for (const [label, content] of [["Customer", `“${question}”`], ["AppX", solution]]) {
+    for (const [label, content] of [["Customer", `“${question}”`], ["ChalaDo", solution]]) {
       const cell = row.insertCell();
       const mobileLabel = document.createElement("span");
       mobileLabel.setAttribute("aria-hidden", "true");

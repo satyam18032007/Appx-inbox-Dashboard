@@ -145,7 +145,7 @@ module.exports = async (req, res) => {
 
     // 1-Click AI Suggest Script based on user's business goal
     if (req.method === "POST" && req.query.action === "suggest") {
-      const { goal = user.beta_ends_at ? "" : "AppX branded teaching app and social media marketing for educators" } = req.body || {};
+      const { goal = user.beta_ends_at ? "" : "ChalaDo branded teaching app and social media marketing for educators" } = req.body || {};
       if (typeof goal !== "string" || !goal.trim()) return res.status(400).json({ error: "Describe your business and what the assistant should help with first." });
       if (!aiAvailable(user)) {
         return res.status(503).json({ error: "Connect Gemini or OpenAI in AI Replies." });

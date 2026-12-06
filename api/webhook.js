@@ -40,7 +40,7 @@ function classifyReply(text, guided = false) {
   if (["demo", "book", "slot", "schedule", "call me"].some((k) => lower.includes(k))) {
     return { reply_type: "Interested", auto_status: "Interested" };
   }
-  if (["price", "cost", "plan", "rate", "kitna", "interested", "details", "appx"].some((k) => lower.includes(k))) {
+  if (["price", "cost", "plan", "rate", "kitna", "interested", "details", "chalado", "appx"].some((k) => lower.includes(k))) {
     return { reply_type: "Interested", auto_status: "Interested" };
   }
   return { reply_type: "Free text", auto_status: "Interested" };
@@ -96,7 +96,7 @@ async function sendAutomatedIntro(sb, user, lead, reply) {
   return true;
 }
 
-const AUTO_INTRO_FALLBACK = "Thanks for getting back to us. If you offer courses or training, AppX can help you bring them together in your own branded app and website. Would you like to see an example when you're available?";
+const AUTO_INTRO_FALLBACK = "Thanks for getting back to us. If you offer courses or training, ChalaDo can help you bring them together in your own branded app and website. Would you like to see an example when you're available?";
 const BROCHURE_INTRO = "Here’s an example you can explore for your courses. It shows how a branded website and learning app can help new students discover your classes and give enrolled students one place to learn.";
 
 async function sendPendingIntro(sb, req, res, userId) {
@@ -563,7 +563,7 @@ module.exports = async (req, res) => {
                               assetWaId = await sendMetaWhatsApp({
                                 user,
                                 toPhone: fromPhone,
-                                text: kitText || (guided || user.beta_ends_at ? matchedKit.category_name : `AppX ${matchedKit.category_name} Brochure`),
+                                text: kitText || (guided || user.beta_ends_at ? matchedKit.category_name : `ChalaDo ${matchedKit.category_name} Brochure`),
                                 mode: "media",
                                 mediaUrl: assetUrl,
                                 mediaType: matchedKit.asset_type || "document",
@@ -621,11 +621,11 @@ module.exports = async (req, res) => {
                     if (lead.reply_type !== "Opted out" && !String(lead.notes || "").split(" | ").includes(requestNote)) {
                       leadUpdates.status = "Demo Requested";
                       leadUpdates.ai_stage = "demo_requested";
-                      const alertMsg = `AppX demo request: ${lead.name} (+${fromPhone})
+                      const alertMsg = `ChalaDo demo request: ${lead.name} (+${fromPhone})
 Proposed slot: ${slotText}
-Check availability, send the Google Meet/video link and confirm the slot with the lead. Then mark Demo Booked in AppX.`;
+Check availability, send the Google Meet/video link and confirm the slot with the lead. Then mark Demo Booked in ChalaDo.`;
                       const accepted = await sendOwnerAlert({ user, message: alertMsg });
-                      leadUpdates.notes = [lead.notes, requestNote, accepted ? "" : "Owner alert unavailable. Check the demo request in AppX."].filter(Boolean).join(" | ");
+                      leadUpdates.notes = [lead.notes, requestNote, accepted ? "" : "Owner alert unavailable. Check the demo request in ChalaDo."].filter(Boolean).join(" | ");
                     }
                   }
 

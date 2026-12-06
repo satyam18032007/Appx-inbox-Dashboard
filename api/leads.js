@@ -409,7 +409,7 @@ async function runBulkCampaign(sb, user, payload, res) {
         sent++;
         if (recordError) {
           console.error("Bulk message accepted by Meta but could not be recorded:", waId, recordError.code);
-          lastError = "A sent message could not be recorded in AppX.";
+          lastError = "A sent message could not be recorded in ChalaDo.";
         }
         if (followUps.length) {
           let accepted = 0;

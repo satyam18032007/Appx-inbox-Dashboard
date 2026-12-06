@@ -30,7 +30,7 @@ module.exports = async (req, res) => {
       Name: l.name,
       "WhatsApp Phone": `+${l.phone}`,
       "Business / Academy": l.business_name || "",
-      Campaign: l.campaign_name || "",
+      Campaign: /^appx \(marketing\)$/i.test(l.campaign_name || "") ? "Regular outreach" : l.campaign_name || "",
       ...(sentDate ? { "Campaign Send Date (IST)": sentDate } : {}),
       "Responded?": l.has_responded ? "Yes" : "No",
       "Reply Category": l.reply_type || "",
@@ -69,7 +69,7 @@ module.exports = async (req, res) => {
     }
     const buf = Buffer.from(await wb.xlsx.writeBuffer());
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-    res.setHeader("Content-Disposition", `attachment; filename="appx_leads${sentDate ? "_" + sentDate : ""}.xlsx"`);
+    res.setHeader("Content-Disposition", `attachment; filename="chalado_leads${sentDate ? "_" + sentDate : ""}.xlsx"`);
     return res.status(200).send(buf);
   } catch (err) {
     return res.status(500).json({ error: err.message || "Export failed" });

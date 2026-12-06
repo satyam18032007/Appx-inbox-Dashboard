@@ -49,7 +49,7 @@ module.exports = async (req, res) => {
       return res.status(200).json({ waba_id: wabaId, templates });
     }
 
-    // POST: Create & Submit a NEW Meta Template directly from AppX Inbox!
+    // POST: Create & Submit a NEW Meta Template directly from ChalaDo!
     if (req.method === "POST") {
       const {
         name = "",
