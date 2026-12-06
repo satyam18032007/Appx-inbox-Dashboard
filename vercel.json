@@ -16,6 +16,32 @@
       ]
     }
   ],
+  "redirects": [
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "appx-inbox-dashboard-appxinboxverce.vercel.app" }],
+      "destination": "https://chalado-inbox.vercel.app/",
+      "permanent": false
+    },
+    {
+      "source": "/index.html",
+      "has": [{ "type": "host", "value": "appx-inbox-dashboard-appxinboxverce.vercel.app" }],
+      "destination": "https://chalado-inbox.vercel.app/",
+      "permanent": false
+    },
+    {
+      "source": "/app",
+      "has": [{ "type": "host", "value": "appx-inbox-dashboard-appxinboxverce.vercel.app" }],
+      "destination": "https://chalado-inbox.vercel.app/app",
+      "permanent": false
+    },
+    {
+      "source": "/app.html",
+      "has": [{ "type": "host", "value": "appx-inbox-dashboard-appxinboxverce.vercel.app" }],
+      "destination": "https://chalado-inbox.vercel.app/app",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     { "source": "/app", "destination": "/app.html" },
     { "source": "/admin", "destination": "/api/admin" },
