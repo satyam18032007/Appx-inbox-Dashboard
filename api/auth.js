@@ -1,4 +1,4 @@
-const { raiseTicket } = require("../lib/admin-records");
+const { raiseTicket, supportHistory } = require("../lib/admin-records");
 const { accountInfo, supportInfo, upgradeInfo, submitPayment, httpsUrl } = require("../lib/account-tools");
 const crypto = require("crypto");
 const { getSupabase, hashPassword, verifyPassword, requireUser, getAuthToken, createSessionToken, sessionDigest, setSessionCookie, sameOrigin, sanitizeUser, accountAccessError } = require("./_lib");
@@ -9,6 +9,11 @@ module.exports = async (req, res) => {
     const sb = getSupabase();
 
     if (req.method === "GET") {
+      if (req.query.action === "support_history") {
+        const self = await requireUser(req,res);
+        if (!self) return;
+        return res.json({tickets:await supportHistory(sb,self.id)});
+      }
       if (req.query.action === "account_tools") {
         const self = await requireUser(req, res);
         if (!self) return;

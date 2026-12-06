@@ -6,11 +6,61 @@
   const supportForm = byId("account-support-form");
   const supportLink = byId("account-support-link");
   const supportTopic = byId("account-support-topic");
+  const supportHistory = byId("account-support-history");
+  const supportSummary = byId("account-support-summary");
+  const refreshSupport = byId("account-support-refresh");
   const checkout = byId("account-checkout");
   const options = byId("account-plan-options");
   const upgradeStatus = byId("account-upgrade-status");
   const rupees = value => new Intl.NumberFormat("en-IN", {style:"currency",currency:"INR",maximumFractionDigits:0}).format(value);
   let generation = 0, selected = "", upgrade = null, supportUrl = "";
+  let supportGeneration = 0;
+  const ticketDate = new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"});
+
+  function historyText(tag, value, className = "") {
+    const node = document.createElement(tag);
+    node.className = className;
+    node.textContent = value;
+    return node;
+  }
+
+  async function loadSupportHistory() {
+    const current = ++supportGeneration;
+    const token = state.token;
+    supportSummary.textContent = "Loading requests…";
+    refreshSupport.disabled = true;
+    try {
+      const {tickets} = await apiFetch("/api/auth?action=support_history");
+      if (current !== supportGeneration || token !== state.token) return;
+      if (!Array.isArray(tickets)) throw new Error("Support history is temporarily unavailable.");
+      const resolved = tickets.filter(ticket => ticket.status === "resolved").length;
+      supportSummary.textContent = tickets.length
+        ? `${tickets.length} submitted · ${tickets.length - resolved} open · ${resolved} resolved`
+        : "You haven’t submitted a support request yet.";
+      supportHistory.replaceChildren(...tickets.map(ticket => {
+        const row = historyText("details","","account-ticket");
+        const summary = document.createElement("summary");
+        const heading = historyText("span","","account-ticket-summary");
+        const badge = historyText("span",ticket.status === "resolved" ? "Resolved" : "Open","account-ticket-badge");
+        badge.dataset.status = ticket.status;
+        heading.append(historyText("strong",ticket.subject),badge);
+        summary.append(heading);
+        row.append(summary,
+          historyText("p",ticket.category+" · Submitted "+ticketDate.format(new Date(ticket.created_at))+" IST"),
+          historyText("p",ticket.description,"account-ticket-description"));
+        if (ticket.resolved_at) row.append(historyText("p","Resolved "+ticketDate.format(new Date(ticket.resolved_at))+" IST"));
+        return row;
+      }));
+    } catch (error) {
+      if (current === supportGeneration && token === state.token) {
+        supportSummary.textContent = "Could not load support history. Tap Refresh status to try again.";
+      }
+    } finally {
+      if (current === supportGeneration) refreshSupport.disabled = false;
+    }
+  }
+
+  refreshSupport.addEventListener("click",loadSupportHistory);
 
   function renderPlans() {
     const plans = upgrade?.plans || {};
@@ -74,7 +124,12 @@
     const status = byId(section === "profile" ? "profile-status" : "account-" + section + "-status");
     status.textContent = "Loading…";
     if (section === "profile") profile.hidden = password.hidden = true;
-    if (section === "support") { supportLink.hidden = true; supportUrl = ""; }
+    if (section === "support") {
+      supportLink.hidden = true;
+      supportUrl = "";
+      supportHistory.replaceChildren();
+      loadSupportHistory();
+    }
     if (section === "upgrade") { upgrade = null; options.replaceChildren(); checkout.hidden = true; }
     try {
       const result = await apiFetch("/api/auth?action=account_tools&section=" + section);
@@ -124,10 +179,11 @@
     window.open(url.href, "_blank", "noopener,noreferrer");
   });
   submit(supportForm,byId("account-support-status"),async ({subject,description},token) => {
-    const {ticket}=await post("support_ticket",{category:supportTopic.value,subject,description});
+    await post("support_ticket",{category:supportTopic.value,subject,description});
     if (token !== state.token) return;
     supportForm.reset();
-    byId("account-support-status").textContent = "Support request received · " + ticket.id;
+    byId("account-support-status").textContent = "The ChalaDo support team has received your request.";
+    await loadSupportHistory();
   });
   byId("account-show-passwords").addEventListener("change", event => {
     for (const name of ["currentPassword","newPassword","confirmation"]) password.elements[name].type = event.target.checked ? "text" : "password";

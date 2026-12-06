@@ -81,8 +81,10 @@
 
   function ticketCard(item) {
     const card=text("article","");
-    card.append(text("h2",item.subject),text("p",item.email+" · "+item.category,"muted"),
-      text("p",item.description,"desc"),text("p",item.status+" · "+new Date(item.created_at).toLocaleString(),"muted"));
+    const customer=[item.customer_name,item.email].filter(Boolean).join(" · ");
+    card.append(text("h2",item.subject),text("p",customer,"muted"),text("p",item.category,"muted"),
+      text("p",item.description,"desc"),text("p",(item.status==="resolved" ? "Resolved" : "Open")+" · Submitted "+planDate.format(new Date(item.created_at))+" IST","muted"));
+    if (item.resolved_at) card.append(text("p","Resolved "+planDate.format(new Date(item.resolved_at))+" IST","muted"));
     const nextStatus=item.status==="resolved" ? "open" : "resolved";
     card.append(button(nextStatus==="open" ? "Reopen" : "Mark resolved",async()=>{
       await request("ticket",{id:item.id,status:nextStatus});

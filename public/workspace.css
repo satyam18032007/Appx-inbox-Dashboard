@@ -460,6 +460,15 @@
 .account-card ul { list-style:disc; padding-left:1.15rem; }
 .account-support { max-width:34rem; }
 .account-support textarea { resize:vertical; }
+.account-support-history { margin-top:1rem; }
+.account-support-history-header, .account-ticket-summary { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.6rem; }
+.account-ticket { border-top:1px solid var(--workspace-border); padding:.75rem 0; overflow-wrap:anywhere; }
+.account-ticket summary { cursor:pointer; }
+.account-ticket-summary { display:inline-flex; }
+.account-ticket p { margin:.5rem 0 0; }
+.account-ticket-description { white-space:pre-wrap; }
+.account-ticket-badge { padding:.15rem .55rem; border:1px solid var(--workspace-border); border-radius:1rem; font-size:.8rem; }
+.account-ticket-badge[data-status="resolved"] { font-weight:700; }
 .account-price { font-size:1.8rem; font-weight:700; }
 .account-qr-frame { width:min(100%,20rem); background:white; border-radius:.65rem; }
 .account-qr { display:block; width:100%; height:auto; border-radius:inherit; }

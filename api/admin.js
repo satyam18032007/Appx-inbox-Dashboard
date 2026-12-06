@@ -154,7 +154,10 @@ module.exports=async (req,res)=>{
       if (!ticket) return res.status(404).json({error:"Support request not found."});
       const status=req.body.status;
       if (!["open","resolved"].includes(status)) return res.status(400).json({error:"Choose a valid ticket status."});
-      if (await records.writeRecord(bucket,path,{...ticket,status},true)) throw new Error("Could not update the support request.");
+      if (ticket.status!==status) {
+        const resolved_at=status==="resolved" ? new Date().toISOString() : null;
+        if (await records.writeRecord(bucket,path,{...ticket,status,resolved_at},true)) throw new Error("Could not update the support request.");
+      }
       return res.json({status});
     }
     return res.status(404).json({error:"Not found."});
