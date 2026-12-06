@@ -461,5 +461,5 @@
 .account-support { max-width:34rem; }
 .account-support a { text-align:center; }
 .account-price { font-size:1.8rem; font-weight:700; }
-.account-qr { max-width:100%; width:13rem; aspect-ratio:1; object-fit:contain; background:white; border-radius:.65rem; }
+.account-qr { max-width:100%; width:16rem; height:auto; background:white; border-radius:.65rem; }
 @media(max-width:700px) { .account-columns { grid-template-columns:1fr; } }
