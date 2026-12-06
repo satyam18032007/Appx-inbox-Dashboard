@@ -667,7 +667,7 @@
       <div id="account-plan-options" class="account-columns"></div>
       <p id="account-upgrade-status" role="status" class="text-sm"></p>
       <div id="account-checkout" class="account-columns" hidden>
-        <div class="account-card">
+        <div id="account-qr-card" class="account-card" hidden>
           <h2 id="account-checkout-price">Pay via UPI</h2>
           <img id="account-plan-qr" class="account-qr" alt="UPI payment QR for the selected plan" referrerpolicy="no-referrer" />
           <p>Check the merchant name and amount in your UPI app before paying.</p>
@@ -675,9 +675,9 @@
         <form id="account-payment-form" class="account-card">
           <h2>Submit payment proof</h2>
           <label>UPI transaction reference (UTR)<input name="utr" required inputmode="numeric" pattern="[0-9]{12}" maxlength="12" /></label>
-          <label>Payment screenshot<input name="proof" required type="file" accept="image/png,image/jpeg,.png,.jpeg,.jpg" /></label>
+          <label>Upload payment screenshot from your device<input name="proof" required type="file" accept="image/png,image/jpeg,.png,.jpeg,.jpg" /></label>
           <p>JPEG or PNG up to 2 MB. Your upgrade will appear as pending after submission.</p>
-          <button type="submit" class="ai-primary">Submit for verification</button>
+          <button type="submit" class="ai-primary disabled:opacity-50" disabled>Submit for verification</button>
         </form>
       </div>
     </section>

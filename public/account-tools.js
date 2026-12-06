@@ -31,7 +31,13 @@
       price.className = "account-price";
       price.textContent = rupees(plan.amount) + (key === "monthly" ? " / month" : " / year");
       const items = document.createElement("ul");
-      for (const feature of ["Shared inbox, campaigns and AI Replies", "Campaign sending within your applicable Meta limits", "Meta and AI provider charges billed separately"]) {
+      for (const feature of [
+        "Bulk campaigns and scheduling within your applicable Meta limits",
+        "Import Google Sheets, Excel or CSV and preview recipients before sending",
+        "Shared two-way WhatsApp inbox, AI Replies and campaign workflows",
+        "WhatsApp support when configured",
+        "Meta and AI provider charges billed separately",
+      ]) {
         const item = document.createElement("li");
         item.textContent = feature;
         items.append(item);
@@ -47,15 +53,20 @@
       options.append(card);
     }
     const plan = plans[selected];
-    checkout.hidden = !plan?.qr || Boolean(upgrade?.pending);
-    if (checkout.hidden) byId("account-plan-qr").removeAttribute("src");
-    else {
-      byId("account-plan-qr").src = plan.qr;
+    const canPay = Boolean(plan?.qr) && !upgrade?.pending;
+    checkout.hidden = !plan || Boolean(upgrade?.pending);
+    byId("account-qr-card").hidden = !canPay;
+    payment.querySelector('button[type="submit"]').disabled = !canPay;
+    const qr = byId("account-plan-qr");
+    if (canPay) {
+      qr.src = plan.qr;
       byId("account-checkout-price").textContent = "Pay " + rupees(plan.amount) + " via UPI";
+    } else {
+      qr.removeAttribute("src");
     }
     upgradeStatus.textContent = upgrade?.pending
       ? "Payment proof submitted · Pending verification · " + rupees(upgrade.pending.amount)
-      : plan?.qr ? "" : "UPI payment is unavailable for this plan.";
+      : plan?.qr ? "" : "Payment submissions open once the UPI QR for this plan is available.";
   }
 
   window.loadAccountTools = async section => {
