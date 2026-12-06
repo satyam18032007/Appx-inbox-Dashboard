@@ -116,7 +116,12 @@
       card.append(text("p",`${plan.plan==="monthly" ? "Monthly" : "Yearly"} plan · ${plan.active ? "Active" : "Expired"}`));
       if (plan.starts_at) card.append(text("p","Started "+planDate.format(new Date(plan.starts_at))+" IST","muted"));
       card.append(text("p",(plan.active ? "Expires " : "Expired ")+planDate.format(new Date(plan.expires_at))+" IST","muted"));
-    } else card.append(text("p","No paid plan","muted"));
+    } else {
+      card.append(text("p","No paid plan","muted"));
+      if (item.free_messages_remaining!=null) {
+        card.append(text("p",item.free_messages_remaining+" free messages remaining","muted"));
+      }
+    }
     const actions=text("div","","actions");
     const change=(label,to,className)=>button(label,async()=>{
       if (!confirm(label+" for "+item.email+"?")) return;
@@ -124,8 +129,19 @@
       if (kind==="users") await refresh();
     },className);
     if (access==="active") actions.append(change("Suspend access","suspended","reject"));
-    if (access==="suspended") actions.append(change("Restore access","active","primary"));
-    if (access==="pending") actions.append(change("Grant access","active","primary"),change("Deny access","suspended","reject"));
+    if (item.subscription && access==="suspended") actions.append(change("Restore access","active","primary"));
+    if (access==="pending") {
+      if (item.subscription) actions.append(change("Grant access","active","primary"));
+      actions.append(change("Deny access","suspended","reject"));
+    }
+    if (!item.subscription) actions.append(button("Grant free access",async()=>{
+      if (!confirm(`Grant free access to ${item.email}? Their existing message usage will be preserved.`)) return;
+      const result=await request("grant_free_access",{id:item.id});
+      if (kind==="users") {
+        await refresh();
+        status.textContent=result.alreadyActive ? "Free access is already active." : "Free access granted.";
+      }
+    },"primary"));
     const payment=text("section","");
     payment.hidden=true;
     actions.append(button("Review payment & grant plan",async()=>{

@@ -91,7 +91,7 @@ module.exports=async (req,res)=>{
       if (!Number.isSafeInteger(offset) || offset<0 || search.length>254 || (filter && !accessStates.includes(filter))) {
         return res.status(400).json({error:"Invalid user filters."});
       }
-      let query=sb.from("users").select(userFields+",workspace_preferences,connected_phone",{count:"exact"})
+      let query=sb.from("users").select(userFields+",workspace_preferences,connected_phone,beta_message_limit,beta_messages_used,beta_messages_pending",{count:"exact"})
         .not("workspace_preferences","cs",archivedTest)
         .order("created_at",{ascending:false}).order("id").range(offset,offset+pageSize-1);
       if (filter) query=query.eq("account_access",filter);
@@ -101,13 +101,33 @@ module.exports=async (req,res)=>{
       }
       const {data,error,count}=await query;
       if (error) throw new Error("Could not load users.");
-      const items=data.map(({workspace_preferences,connected_phone,...user})=>({
+      const items=data.map(({workspace_preferences,connected_phone,beta_message_limit,beta_messages_used,beta_messages_pending,...user})=>({
         ...user,
         contact_mobile:workspace_preferences?.account?.phone || "",
         connected_phone:connected_phone || "",
         subscription:records.subscription({workspace_preferences}),
+        free_messages_remaining:beta_message_limit == null ? null
+          : Math.max(0,beta_message_limit-beta_messages_used-beta_messages_pending),
       }));
       return res.json({items,total:count,more:offset+pageSize<count});
+    }
+    if (req.method==="POST" && action==="grant_free_access") {
+      const {id}=req.body || {};
+      if (!records.uuid(id)) return res.status(400).json({error:"Choose a valid account."});
+      const {data:owner,error:readError}=await sb.from("users").select("account_access,beta_message_limit,workspace_preferences")
+        .eq("id",id).not("workspace_preferences","cs",archivedTest).maybeSingle();
+      if (readError) throw new Error("Could not load the account.");
+      if (!owner) return res.status(404).json({error:"Account not found."});
+      if (records.subscription(owner)) return res.status(409).json({error:"This account has a paid-plan record. Review its plan in Payments."});
+      if (owner.account_access==="active" && owner.beta_message_limit!=null) return res.json({alreadyActive:true});
+      const updates={account_access:"active",beta_message_limit:owner.beta_message_limit ?? 500};
+      if (owner.account_access!=="active") updates.access_version=randomUUID();
+      const {data,error}=await sb.from("users").update(updates).eq("id",id)
+        .eq("account_access",owner.account_access).eq("workspace_preferences",JSON.stringify(owner.workspace_preferences))
+        .select("id").maybeSingle();
+      if (error) throw new Error("Could not grant free access.");
+      if (!data) return res.status(409).json({error:"This account changed. Refresh Users and try again."});
+      return res.json({alreadyActive:false});
     }
     if (req.method==="GET" && action==="user_payment" && records.uuid(req.query.id)) {
       const [owner,bucket]=await Promise.all([records.ownerRecord(sb,req.query.id),records.privateBucket(sb)]);
