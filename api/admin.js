@@ -7,6 +7,7 @@ const ttl=7*86400;
 const pageSize=20;
 const userFields="id,name,email,created_at,account_access";
 const accessStates=["pending","active","suspended"];
+const archivedTest=JSON.stringify({admin_test_archived:true});
 
 function configured(req) {
   const origin=process.env.APPX_ADMIN_ORIGIN || "";
@@ -91,6 +92,7 @@ module.exports=async (req,res)=>{
         return res.status(400).json({error:"Invalid user filters."});
       }
       let query=sb.from("users").select(userFields+",workspace_preferences,connected_phone",{count:"exact"})
+        .not("workspace_preferences","cs",archivedTest)
         .order("created_at",{ascending:false}).order("id").range(offset,offset+pageSize-1);
       if (filter) query=query.eq("account_access",filter);
       if (search) {
@@ -119,6 +121,7 @@ module.exports=async (req,res)=>{
         return res.status(400).json({error:"Choose a valid account access change."});
       }
       const {data,error}=await sb.from("users").update({account_access:to,access_version:randomUUID()})
+        .not("workspace_preferences","cs",archivedTest)
         .eq("id",id).eq("account_access",from).select(userFields).maybeSingle();
       if (error) throw new Error("Could not update account access.");
       if (!data) return res.status(409).json({error:"This account changed. Refresh Users and try again."});

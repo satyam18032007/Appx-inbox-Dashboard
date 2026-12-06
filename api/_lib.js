@@ -150,7 +150,7 @@ async function requireUser(req, res, scope, options) {
 }
 
 function sanitizeUser(u) {
-  const { account, payment_review, subscription: storedPlan, ...preferences } = u.workspace_preferences || {};
+  const { account, payment_review, subscription: storedPlan, admin_test_archived, ...preferences } = u.workspace_preferences || {};
   const quota = u.beta_message_limit == null ? null : {
     limit: u.beta_message_limit, used: u.beta_messages_used, pending: u.beta_messages_pending,
   };
