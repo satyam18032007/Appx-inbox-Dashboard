@@ -56,7 +56,9 @@ function setSessionCookie(res, token = "") {
 }
 
 function sameOrigin(req) {
-  return req.headers.origin === `https://${req.headers.host}`;
+  const { host, origin } = req.headers;
+  return origin === `https://${host}` ||
+    (host === "appx-inbox-dashboard-appxinboxverce.vercel.app" && origin === "https://chalado-inbox.vercel.app");
 }
 
 const BETA_EXPIRED_MESSAGE = "Your free beta has ended. You can still view your workspace, export your data and send feedback.";
