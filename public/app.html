@@ -655,12 +655,13 @@
     <section id="view-support" class="hidden account-page">
       <header><h1>Support</h1><p>Get help with your AppX workspace.</p></header>
       <form id="account-support-form" class="account-card account-support">
-        <h2>WhatsApp support</h2>
-        <p>Choose what you need help with to prepare a message.</p>
+        <h2>Contact AppX Support</h2>
+        <p>Send a support request with the details of your issue.</p>
         <label>Topic<select id="account-support-topic"><option>Meta API setup</option><option>Campaigns and delivery</option><option>AI Replies</option><option>Plans and payments</option><option>Something else</option></select></label>
         <label>Subject<input name="subject" required maxlength="120" placeholder="A short summary of the issue" /></label>
         <label>Description<textarea name="description" required rows="4" maxlength="1000" placeholder="Tell us what happened"></textarea></label>
-        <button id="account-support-link" type="submit" class="ai-primary" hidden>Open WhatsApp support</button>
+        <button id="account-support-submit" type="submit" class="ai-primary">Submit support request</button>
+        <button id="account-support-link" type="button" class="workflow-control" hidden>Open WhatsApp support</button>
         <p id="account-support-status" role="status"></p>
       </form>
     </section>

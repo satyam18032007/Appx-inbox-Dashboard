@@ -60,8 +60,11 @@
     } else {
       qr.removeAttribute("src");
     }
+    const paid = upgrade?.subscription;
     upgradeStatus.textContent = upgrade?.pending
       ? "Payment proof submitted · Pending verification · " + rupees(upgrade.pending.amount)
+      : upgrade?.status === "rejected" ? "Your last payment proof was rejected. Review the payment details before submitting again."
+      : paid?.active ? (paid.plan === "yearly" ? "Yearly" : "Monthly") + " plan active until " + new Date(paid.expires_at).toLocaleDateString()
       : plan?.qr ? "" : "Payment submissions open once the UPI QR for this plan is available.";
   }
 
@@ -80,14 +83,16 @@
       if (section === "profile") {
         for (const field of ["name","email","phone","website","connectedPhone"]) profile.elements[field].value = result.account[field] || "";
         const quota = state.user.team_role ? null : state.user.beta_message_quota;
+        const paid = state.user.subscription;
         byId("profile-plan-status").textContent = state.user.team_role ? ""
+          : paid ? (paid.plan === "yearly" ? "Yearly" : "Monthly") + (paid.active ? " plan · Expires " : " plan · Expired ") + new Date(paid.expires_at).toLocaleDateString()
           : state.user.beta_expired ? "Free beta ended"
           : quota ? `Free beta · ${Math.max(0,quota.limit - (quota.used || 0) - (quota.pending || 0))} of ${quota.limit} messages remaining` : "";
         profile.hidden = password.hidden = false;
       } else if (section === "support") {
         supportUrl = result.support.whatsapp;
         supportLink.hidden = !supportUrl;
-        if (!supportUrl) status.textContent = "WhatsApp support number has not been configured.";
+
       } else {
         if (!result.upgrade) throw new Error("Open your own workspace to view upgrade options.");
         upgrade = result.upgrade;
@@ -98,9 +103,8 @@
     }
   };
 
-  supportForm.addEventListener("submit", event => {
-    event.preventDefault();
-    if (!supportUrl) return;
+  supportLink.addEventListener("click", () => {
+    if (!supportUrl || !supportForm.reportValidity()) return;
     const {subject, description} = supportForm.elements;
     for (const field of [subject, description]) {
       if (!field.value.trim()) {
@@ -118,6 +122,12 @@
       "Description: " + description.value.trim(),
     ].join("\n"));
     window.open(url.href, "_blank", "noopener,noreferrer");
+  });
+  submit(supportForm,byId("account-support-status"),async ({subject,description},token) => {
+    const {ticket}=await post("support_ticket",{category:supportTopic.value,subject,description});
+    if (token !== state.token) return;
+    supportForm.reset();
+    byId("account-support-status").textContent = "Support request received · " + ticket.id;
   });
   byId("account-show-passwords").addEventListener("change", event => {
     for (const name of ["currentPassword","newPassword","confirmation"]) password.elements[name].type = event.target.checked ? "text" : "password";

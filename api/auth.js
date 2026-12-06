@@ -1,3 +1,4 @@
+const { raiseTicket } = require("../lib/admin-records");
 const { accountInfo, supportInfo, upgradeInfo, submitPayment, httpsUrl } = require("../lib/account-tools");
 const crypto = require("crypto");
 const { getSupabase, hashPassword, verifyPassword, requireUser, getAuthToken, createSessionToken, sessionDigest, setSessionCookie, sameOrigin, sanitizeUser } = require("./_lib");
@@ -26,9 +27,16 @@ module.exports = async (req, res) => {
     if (!sameOrigin(req)) return res.status(403).json({ error: "Invalid request origin." });
     const action = req.query.action || (req.body && req.body.action) || "login";
 
-    if (["account_profile","change_password","payment_proof"].includes(action)) {
+    if (["account_profile","change_password","payment_proof","support_ticket"].includes(action)) {
       const user = await requireUser(req, res, undefined, { allowExpired:true });
       if (!user) return;
+      if (action === "support_ticket") {
+        const { data:allowed, error } = await sb.rpc("appx_allow_auth_request", {p_key:sessionDigest("support:" + user.id)});
+        if (error) throw error;
+        if (!allowed) return res.status(429).json({error:"Too many requests. Try again later."});
+        try { return res.status(201).json({ticket:await raiseTicket(sb,user,req.body || {})}); }
+        catch (error) { return res.status(400).json({error:error.message}); }
+      }
       if (action === "account_profile") {
         const {name, phone="", website=""} = req.body || {};
         const safePhone = typeof phone === "string" ? phone.trim().replace(/[\s()-]/g,"") : null;

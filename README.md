@@ -90,3 +90,9 @@ Owners connect a Gemini or OpenAI API key in AI Replies, load available text mod
 ## Account tools and manual payment proofs
 
 Set APPX_SUPPORT_WHATSAPP to the AppX support number in international format. Checkout uses separate bundled UPI QRs for Monthly (₹699) and Yearly (₹6,999). APPX_MONTHLY_UPI_QR_URL can override the monthly image. A payment submission requires a 12-digit reference and a JPEG or PNG screenshot. The server creates a private appx-private-payment-proofs bucket and saves a single pending record per workspace. The pending record does not activate the plan. Owner review and plan activation are separate work.
+
+## Private admin portal
+
+Deploy the same code to a separate HTTPS hostname and use the same Supabase URL and service-role secret. Configure APPX_ADMIN_ORIGIN (the exact HTTPS origin without a trailing slash), APPX_ADMIN_EMAIL (one admin address), and APPX_ADMIN_PASSWORD_HASH on that deployment only. Open /admin on that hostname. The public AppX deployment responds with 404 for admin requests when those values are unset, and its sidebar has no admin link. Create the password hash with the repository's hashPassword helper in api/_lib.js and enter only the hash in the hosting environment. Do not paste the password into chat, commit it, or reuse an AppX customer password.
+
+The portal reads existing payment submissions from the private payment-proof bucket. Verify actual settlement and UTR before approval. The selected monthly or yearly plan grants 30 or 365 days respectively and applies its attachment limits. Approvals remove the workspace's trial send cap while its subscription is active. If a paid period is already active, the approved duration is added after its expiry. Customer support requests created with Submit support request appear in the Support requests inbox, where the admin can mark them resolved or reopen them.

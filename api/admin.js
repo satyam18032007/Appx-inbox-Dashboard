@@ -1,0 +1,118 @@
+const {createHmac,randomBytes,timingSafeEqual}=require("node:crypto");
+const {getSupabase,verifyPassword,sessionDigest}=require("./_lib");
+const records=require("../lib/admin-records");
+const portal=require("../lib/admin-page");
+const cookieName="__Host-appx_admin";
+const ttl=4*3600;
+const pageSize=20;
+
+function configured(req) {
+  const origin=process.env.APPX_ADMIN_ORIGIN || "";
+  const email=process.env.APPX_ADMIN_EMAIL?.trim().toLowerCase();
+  const hash=process.env.APPX_ADMIN_PASSWORD_HASH;
+  const secret=process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!/^https:\/\/[a-z0-9.-]+$/i.test(origin) || "https://"+req.headers.host!==origin || !email ||
+      !/^[a-f0-9]{32}\$[a-f0-9]{64}$/i.test(hash || "") || !secret) return null;
+  return {origin,email,hash,secret};
+}
+
+function signature(config,value) {
+  return createHmac("sha256",config.secret).update(JSON.stringify(["appx-admin-v1",config.origin,config.email,config.hash,value])).digest("hex");
+}
+
+function sessionValid(req,config) {
+  const match=(req.headers.cookie || "").match(/(?:^|;\s*)__Host-appx_admin=(\d{10}\.[a-f0-9]{48})\.([a-f0-9]{64})(?:;|$)/);
+  if (!match || Number(match[1].split(".")[0])<=Date.now()/1000) return false;
+  return timingSafeEqual(Buffer.from(signature(config,match[1]),"hex"),Buffer.from(match[2],"hex"));
+}
+
+function setCookie(res,token="",age=0) {
+  res.setHeader("Set-Cookie",cookieName+"="+token+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age="+age);
+}
+
+async function list(bucket,prefix,offset) {
+  if (!bucket) return [];
+  const {data,error}=await bucket.list(prefix,{limit:pageSize,offset,sortBy:{column:"name",order:prefix ? "desc" : "asc"}});
+  if (error) throw new Error("Could not load the private inbox.");
+  return data;
+}
+
+const safeProof=({screenshot,image_type,...summary})=>summary;
+
+module.exports=async (req,res)=>{
+  res.setHeader("Cache-Control","private, no-store");
+  res.setHeader("X-Robots-Tag","noindex, nofollow");
+  const config=configured(req);
+  if (!config) return res.status(404).json({error:"Not found."});
+  const action=req.query.action;
+  if (req.method==="GET" && !action) {
+    res.setHeader("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+    res.setHeader("Content-Type","text/html; charset=utf-8");
+    return res.send(portal);
+  }
+  if (req.method==="POST" && req.headers.origin!==config.origin) return res.status(403).json({error:"Invalid origin."});
+  try {
+    if (req.method==="POST" && action==="login") {
+      const sb=getSupabase();
+      const ip=String(req.headers["x-vercel-forwarded-for"] || req.socket?.remoteAddress || "unknown").split(",")[0].trim();
+      const {data:allowed,error}=await sb.rpc("appx_allow_auth_request",{p_key:sessionDigest("portal-login:"+ip)});
+      if (error) throw error;
+      if (!allowed) return res.status(429).json({error:"Too many attempts. Try again later."});
+      const {email,password}=req.body || {};
+      const valid=typeof password==="string" && password.length<=256 && verifyPassword(password,config.hash);
+      if (!valid || typeof email!=="string" || email.trim().toLowerCase()!==config.email) return res.status(401).json({error:"Invalid email or password."});
+      const value=Math.floor(Date.now()/1000+ttl)+"."+randomBytes(24).toString("hex");
+      setCookie(res,value+"."+signature(config,value),ttl);
+      return res.json({signedIn:true});
+    }
+    if (!sessionValid(req,config)) return res.status(401).json({error:"Sign in to the admin portal."});
+    if (req.method==="POST" && action==="logout") {
+      setCookie(res);
+      return res.json({signedIn:false});
+    }
+    if (req.method==="GET" && action==="session") return res.json({signedIn:true});
+
+    const sb=getSupabase();
+    if (req.method==="POST" && action==="review") {
+      const {id,key,decision}=req.body || {};
+      return res.json(await records.reviewPayment(sb,id,key,decision));
+    }
+    const bucket=await records.privateBucket(sb);
+    if (req.method==="GET" && action==="inbox") {
+      const offset=Number(req.query.offset ?? 0);
+      if (!Number.isSafeInteger(offset) || offset<0 || offset>100000) return res.status(400).json({error:"Invalid page."});
+      if (req.query.kind==="support") {
+        const entries=await list(bucket,"support",offset);
+        const tickets=await Promise.all(entries.filter(row=>row.name.endsWith(".json")).map(row=>records.readRecord(bucket,"support/"+row.name)));
+        return res.json({items:tickets.filter(Boolean),more:entries.length===pageSize});
+      }
+      if (req.query.kind!=="payments") return res.status(400).json({error:"Choose an inbox."});
+      const entries=await list(bucket,"",offset);
+      const items=await Promise.all(entries.filter(row=>records.uuid(row.name)).map(async row=>{
+        const proof=await records.readRecord(bucket,records.paymentPath(row.name));
+        if (!proof) return null;
+        const owner=await records.ownerRecord(sb,row.name);
+        if (!owner) return null;
+        return {...safeProof(proof),id:row.name,name:owner.name,email:owner.email,key:records.proofKey(proof),status:records.paymentStatus(owner,proof),subscription:records.subscription(owner)};
+      }));
+      return res.json({items:items.filter(Boolean),more:entries.length===pageSize});
+    }
+    if (req.method==="GET" && action==="proof" && records.uuid(req.query.id)) {
+      const proof=await records.readRecord(bucket,records.paymentPath(req.query.id));
+      if (!proof || records.proofKey(proof)!==req.query.key) return res.status(404).json({error:"Payment proof not found."});
+      return res.json({image:proof.screenshot,type:proof.image_type});
+    }
+    if (req.method==="POST" && action==="ticket" && records.ticketId(req.body?.id)) {
+      const path=records.supportPath(req.body.id);
+      const ticket=await records.readRecord(bucket,path);
+      if (!ticket) return res.status(404).json({error:"Support request not found."});
+      const status=req.body.status;
+      if (!["open","resolved"].includes(status)) return res.status(400).json({error:"Choose a valid ticket status."});
+      if (await records.writeRecord(bucket,path,{...ticket,status},true)) throw new Error("Could not update the support request.");
+      return res.json({status});
+    }
+    return res.status(404).json({error:"Not found."});
+  } catch(error) {
+    return res.status(400).json({error:error instanceof Error ? error.message : "Admin request failed."});
+  }
+};
