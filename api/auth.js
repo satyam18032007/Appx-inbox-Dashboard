@@ -1,5 +1,5 @@
 const { raiseTicket, supportHistory } = require("../lib/admin-records");
-const { accountInfo, supportInfo, upgradeInfo, submitPayment, httpsUrl } = require("../lib/account-tools");
+const { accountInfo, normalizeContactMobile, supportInfo, upgradeInfo, submitPayment, httpsUrl } = require("../lib/account-tools");
 const crypto = require("crypto");
 const { getSupabase, hashPassword, verifyPassword, requireUser, getAuthToken, createSessionToken, sessionDigest, setSessionCookie, sameOrigin, sanitizeUser, accountAccessError } = require("./_lib");
 
@@ -44,10 +44,10 @@ module.exports = async (req, res) => {
       }
       if (action === "account_profile") {
         const {name, phone="", website=""} = req.body || {};
-        const safePhone = typeof phone === "string" ? phone.trim().replace(/[\s()-]/g,"") : null;
+        const safePhone = normalizeContactMobile(phone);
         const safeWebsite = typeof website === "string" && website.length <= 350 ? website.trim() : null;
         if (typeof name !== "string" || !name.trim() || name.trim().length > 120 ||
-            safePhone === null || (safePhone && !/^\+?[1-9]\d{9,14}$/.test(safePhone)) ||
+            safePhone === null ||
             safeWebsite === null || (safeWebsite && !httpsUrl(safeWebsite))) {
           return res.status(400).json({error:"Enter a name, a valid phone number, and an HTTPS website if supplied."});
         }
@@ -121,6 +121,8 @@ module.exports = async (req, res) => {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || typeof password !== "string" || password.length < 6) {
         return res.status(400).json({ error: "A valid email and a password of at least 6 characters are required." });
       }
+      const phone=normalizeContactMobile(req.body?.phone);
+      if (!phone) return res.status(400).json({error:"Enter a valid contact mobile number with your country code."});
       const verifyToken = `appx_${crypto.randomBytes(6).toString("hex")}`;
       const { error: cErr } = await sb
         .from("users")
@@ -132,6 +134,7 @@ module.exports = async (req, res) => {
           graph_version: "v21.0",
           account_access: "pending",
           beta_message_limit: 500,
+          workspace_preferences: {account:{phone}},
           ai_business_profile: { provider_connection: { provider: "", model: "" } },
         });
 

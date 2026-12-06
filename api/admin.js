@@ -90,7 +90,7 @@ module.exports=async (req,res)=>{
       if (!Number.isSafeInteger(offset) || offset<0 || search.length>254 || (filter && !accessStates.includes(filter))) {
         return res.status(400).json({error:"Invalid user filters."});
       }
-      let query=sb.from("users").select(userFields+",workspace_preferences",{count:"exact"})
+      let query=sb.from("users").select(userFields+",workspace_preferences,connected_phone",{count:"exact"})
         .order("created_at",{ascending:false}).order("id").range(offset,offset+pageSize-1);
       if (filter) query=query.eq("account_access",filter);
       if (search) {
@@ -99,7 +99,12 @@ module.exports=async (req,res)=>{
       }
       const {data,error,count}=await query;
       if (error) throw new Error("Could not load users.");
-      const items=data.map(({workspace_preferences,...user})=>({...user,subscription:records.subscription({workspace_preferences})}));
+      const items=data.map(({workspace_preferences,connected_phone,...user})=>({
+        ...user,
+        contact_mobile:workspace_preferences?.account?.phone || "",
+        connected_phone:connected_phone || "",
+        subscription:records.subscription({workspace_preferences}),
+      }));
       return res.json({items,total:count,more:offset+pageSize<count});
     }
     if (req.method==="GET" && action==="user_payment" && records.uuid(req.query.id)) {

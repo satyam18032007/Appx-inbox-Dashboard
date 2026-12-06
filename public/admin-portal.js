@@ -98,6 +98,18 @@
     const access=item.account_access;
     card.append(text("h2",item.name),text("p",item.email,"muted"),
       text("p",access==="pending" ? "Pending approval" : access,"access-status"));
+    for (const [label,number] of [["Owner’s contact mobile",item.contact_mobile],["Connected WhatsApp",item.connected_phone]]) {
+      const row=text("p",label+" · ","muted");
+      const dial=typeof number==="string" ? number.replace(/[\s()-]/g,"") : "";
+      if (/^\+?[1-9]\d{9,14}$/.test(dial)) {
+        const link=text("a",number);
+        link.href="tel:"+(/^[1-9]\d{9}$/.test(dial) ? "+91"+dial : dial);
+        row.append(link);
+      } else {
+        row.append(number || "Not provided");
+      }
+      card.append(row);
+    }
     if (item.created_at) card.append(text("p","Registered "+new Date(item.created_at).toLocaleDateString(),"muted"));
     if (item.subscription) {
       const plan=item.subscription;
