@@ -3,6 +3,7 @@
   const status=el("status"), login=el("login"), items=el("items");
   const userFilters=el("user-filters");
   const money=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0});
+  const planDate=new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"});
   let kind="payments",offset=0,revision=0,more=false;
 
   function show(signedIn) {
@@ -47,12 +48,12 @@
     return node;
   }
 
-  function paymentCard(item) {
+  function paymentCard(item, showAccount=true) {
     const card=text("article","");
-    card.append(text("h2",item.name || "Workspace"),text("p",item.email,"muted"),
-      text("p",item.plan+" · "+money.format(item.amount)+" · "+item.status),
+    if (showAccount) card.append(text("h2",item.name || "Workspace"),text("p",item.email,"muted"));
+    card.append(text("p",item.plan+" · "+(item.days ? item.days+" days · " : "")+money.format(item.amount)+" · "+item.status),
       text("p","UTR "+item.utr+" · "+new Date(item.submitted_at).toLocaleString(),"muted"));
-    if (item.subscription) card.append(text("p","Plan expiry "+new Date(item.subscription.expires_at).toLocaleDateString(),"muted"));
+    if (item.subscription) card.append(text("p","Plan expiry "+planDate.format(new Date(item.subscription.expires_at))+" IST","muted"));
     const actions=text("div","","actions");
     const image=document.createElement("img");
     image.alt="Payment screenshot submitted by the workspace";
@@ -66,13 +67,13 @@
     if (item.status==="pending") {
       const review=decision=>async()=>{
         const message=decision==="approved"
-          ? "Confirm you matched the credited payment amount and UTR. Approve this plan?"
+          ? `Grant ${item.days} days to ${item.email}? Confirm that ${money.format(item.amount)} with UTR ${item.utr} was credited to your bank account.`
           : "Reject this payment proof?";
         if (!confirm(message)) return;
         await request("review",{id:item.id,key:item.key,decision});
         await refresh();
       };
-      actions.append(button("Approve plan",review("approved"),"primary"),button("Reject",review("rejected"),"reject"));
+      actions.append(button("Grant plan approval",review("approved"),"primary"),button("Reject payment",review("rejected"),"reject"));
     }
     card.append(actions,image);
     return card;
@@ -82,6 +83,8 @@
     const card=text("article","");
     card.append(text("h2",item.subject),text("p",item.email+" · "+item.category,"muted"),
       text("p",item.description,"desc"),text("p",item.status+" · "+new Date(item.created_at).toLocaleString(),"muted"));
+    const emailLabels={sent:"Email accepted by sender",failed:"Email delivery failed",unconfigured:"Email sender not configured",untracked:"No email delivery recorded"};
+    card.append(text("p",emailLabels[item.email_state] || emailLabels.untracked,"muted"));
     const nextStatus=item.status==="resolved" ? "open" : "resolved";
     card.append(button(nextStatus==="open" ? "Reopen" : "Mark resolved",async()=>{
       await request("ticket",{id:item.id,status:nextStatus});
@@ -96,6 +99,12 @@
     card.append(text("h2",item.name),text("p",item.email,"muted"),
       text("p",access==="pending" ? "Pending approval" : access,"access-status"));
     if (item.created_at) card.append(text("p","Registered "+new Date(item.created_at).toLocaleDateString(),"muted"));
+    if (item.subscription) {
+      const plan=item.subscription;
+      card.append(text("p",`${plan.plan==="monthly" ? "Monthly" : "Yearly"} plan · ${plan.active ? "Active" : "Expired"}`));
+      if (plan.starts_at) card.append(text("p","Started "+planDate.format(new Date(plan.starts_at))+" IST","muted"));
+      card.append(text("p",(plan.active ? "Expires " : "Expired ")+planDate.format(new Date(plan.expires_at))+" IST","muted"));
+    } else card.append(text("p","No paid plan","muted"));
     const actions=text("div","","actions");
     const change=(label,to,className)=>button(label,async()=>{
       if (!confirm(label+" for "+item.email+"?")) return;
@@ -105,7 +114,16 @@
     if (access==="active") actions.append(change("Suspend access","suspended","reject"));
     if (access==="suspended") actions.append(change("Restore access","active","primary"));
     if (access==="pending") actions.append(change("Grant access","active","primary"),change("Deny access","suspended","reject"));
-    card.append(actions);
+    const payment=text("section","");
+    payment.hidden=true;
+    actions.append(button("Review payment & grant plan",async()=>{
+      payment.replaceChildren();
+      payment.hidden=true;
+      const result=await request("user_payment",undefined,{id:item.id});
+      payment.append(result.payment ? paymentCard(result.payment,false) : text("p","No payment proof has been submitted.","muted"));
+      payment.hidden=false;
+    }));
+    card.append(actions,payment);
     return card;
   }
 

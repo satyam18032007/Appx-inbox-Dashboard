@@ -3,7 +3,7 @@ const {getSupabase,verifyPassword,sessionDigest}=require("./_lib");
 const records=require("../lib/admin-records");
 const portal=require("../lib/admin-page");
 const cookieName="__Host-appx_admin";
-const ttl=4*3600;
+const ttl=7*86400;
 const pageSize=20;
 const userFields="id,name,email,created_at,account_access";
 const accessStates=["pending","active","suspended"];
@@ -40,6 +40,12 @@ async function list(bucket,prefix,offset) {
 }
 
 const safeProof=({screenshot,image_type,...summary})=>summary;
+
+function paymentSummary(owner,proof) {
+  if (!proof) return null;
+  return {...safeProof(proof),id:owner.id,name:owner.name,email:owner.email,key:records.proofKey(proof),
+    status:records.paymentStatus(owner,proof),subscription:records.subscription(owner),days:records.plans[proof.plan]?.days};
+}
 
 module.exports=async (req,res)=>{
   res.setHeader("Cache-Control","private, no-store");
@@ -84,7 +90,7 @@ module.exports=async (req,res)=>{
       if (!Number.isSafeInteger(offset) || offset<0 || search.length>254 || (filter && !accessStates.includes(filter))) {
         return res.status(400).json({error:"Invalid user filters."});
       }
-      let query=sb.from("users").select(userFields,{count:"exact"})
+      let query=sb.from("users").select(userFields+",workspace_preferences",{count:"exact"})
         .order("created_at",{ascending:false}).order("id").range(offset,offset+pageSize-1);
       if (filter) query=query.eq("account_access",filter);
       if (search) {
@@ -93,7 +99,14 @@ module.exports=async (req,res)=>{
       }
       const {data,error,count}=await query;
       if (error) throw new Error("Could not load users.");
-      return res.json({items:data,total:count,more:offset+pageSize<count});
+      const items=data.map(({workspace_preferences,...user})=>({...user,subscription:records.subscription({workspace_preferences})}));
+      return res.json({items,total:count,more:offset+pageSize<count});
+    }
+    if (req.method==="GET" && action==="user_payment" && records.uuid(req.query.id)) {
+      const [owner,bucket]=await Promise.all([records.ownerRecord(sb,req.query.id),records.privateBucket(sb)]);
+      if (!owner) return res.status(404).json({error:"Account not found."});
+      const proof=await records.readRecord(bucket,records.paymentPath(owner.id));
+      return res.json({payment:paymentSummary(owner,proof)});
     }
     if (req.method==="POST" && action==="user_access") {
       const {id,from,to}=req.body || {};
@@ -116,7 +129,12 @@ module.exports=async (req,res)=>{
       if (!Number.isSafeInteger(offset) || offset<0 || offset>100000) return res.status(400).json({error:"Invalid page."});
       if (req.query.kind==="support") {
         const entries=await list(bucket,"support",offset);
-        const tickets=await Promise.all(entries.filter(row=>row.name.endsWith(".json")).map(row=>records.readRecord(bucket,"support/"+row.name)));
+        const tickets=await Promise.all(entries.filter(row=>row.name.endsWith(".json")).map(async row=>{
+          const ticket=await records.readRecord(bucket,"support/"+row.name);
+          if (!ticket) return null;
+          const email=await records.readRecord(bucket,records.supportEmailPath(ticket.id));
+          return {...ticket,email_state:email?.state || "untracked"};
+        }));
         return res.json({items:tickets.filter(Boolean),more:entries.length===pageSize});
       }
       if (req.query.kind!=="payments") return res.status(400).json({error:"Choose an inbox."});
@@ -126,7 +144,7 @@ module.exports=async (req,res)=>{
         if (!proof) return null;
         const owner=await records.ownerRecord(sb,row.name);
         if (!owner) return null;
-        return {...safeProof(proof),id:row.name,name:owner.name,email:owner.email,key:records.proofKey(proof),status:records.paymentStatus(owner,proof),subscription:records.subscription(owner)};
+        return paymentSummary(owner,proof);
       }));
       return res.json({items:items.filter(Boolean),more:entries.length===pageSize});
     }
