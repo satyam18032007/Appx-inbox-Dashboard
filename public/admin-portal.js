@@ -83,8 +83,6 @@
     const card=text("article","");
     card.append(text("h2",item.subject),text("p",item.email+" · "+item.category,"muted"),
       text("p",item.description,"desc"),text("p",item.status+" · "+new Date(item.created_at).toLocaleString(),"muted"));
-    const emailLabels={sent:"Email accepted by sender",failed:"Email delivery failed",unconfigured:"Email sender not configured",untracked:"No email delivery recorded"};
-    card.append(text("p",emailLabels[item.email_state] || emailLabels.untracked,"muted"));
     const nextStatus=item.status==="resolved" ? "open" : "resolved";
     card.append(button(nextStatus==="open" ? "Reopen" : "Mark resolved",async()=>{
       await request("ticket",{id:item.id,status:nextStatus});

@@ -129,12 +129,7 @@ module.exports=async (req,res)=>{
       if (!Number.isSafeInteger(offset) || offset<0 || offset>100000) return res.status(400).json({error:"Invalid page."});
       if (req.query.kind==="support") {
         const entries=await list(bucket,"support",offset);
-        const tickets=await Promise.all(entries.filter(row=>row.name.endsWith(".json")).map(async row=>{
-          const ticket=await records.readRecord(bucket,"support/"+row.name);
-          if (!ticket) return null;
-          const email=await records.readRecord(bucket,records.supportEmailPath(ticket.id));
-          return {...ticket,email_state:email?.state || "untracked"};
-        }));
+        const tickets=await Promise.all(entries.filter(row=>row.name.endsWith(".json")).map(row=>records.readRecord(bucket,"support/"+row.name)));
         return res.json({items:tickets.filter(Boolean),more:entries.length===pageSize});
       }
       if (req.query.kind!=="payments") return res.status(400).json({error:"Choose an inbox."});
